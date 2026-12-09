@@ -1,0 +1,31 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'DM Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Fraunces Variable', Georgia, serif;
+  --color-olive-ink: #2a3324;
+  --color-terracotta: #a44730;
+}
+
+:root {
+  font-family: var(--font-sans);
+  color: #2a3324;
+  background: #f9f3e7;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  caret-color: #a44730;
+}
+
+::selection { background: #e6bd9e; color: #251b10; }
+:focus-visible { outline: 2px solid #a44730; outline-offset: 3px; }
+:where(button, select, input[type='color'], input[type='file']) { cursor: pointer; }
+:where(button:disabled) { cursor: not-allowed; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
