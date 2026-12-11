@@ -1,0 +1,153 @@
+.pc-rule-section,
+.pc-rule-reference,
+.pc-rule-choice-list,
+.pc-rule-panel,
+.pc-rule-preview {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+
+.pc-rule-panel {
+  padding: 16px;
+  border: 1px solid var(--admin-line, #e4e7e9);
+  border-radius: var(--admin-radius, 12px);
+}
+
+.pc-rule-panel > legend,
+.pc-rule-weekdays > legend {
+  width: auto;
+  padding: 0 4px;
+  color: var(--admin-ink, #181b1a);
+  font-weight: 670;
+  font-size: .87rem;
+}
+
+.pc-rule-panel > legend svg { display: inline-block; vertical-align: -.15em; color: var(--admin-accent-strong, #116849); }
+.pc-rule-reference .rp-field,
+.pc-rule-heading-row .rp-field,
+.pc-rule-choice-settings .rp-field { min-width: 0; }
+.pc-rule-choice { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+.pc-rule-choice > :only-child { grid-column: 1 / -1; }
+.pc-rule-choice-list > button { justify-self: start; }
+.pc-rule-heading-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+.pc-rule-heading-row > button, .pc-rule-choice > button { min-width: 40px; min-height: 40px; }
+.pc-rule-choice-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pc-rule-section .pc-field:has(> label .rp-sr-only) > label { position: absolute; }
+.pc-rule-section .rp-field-error { text-align: start; }
+.pc-rule-section [data-align='right'] input[inputmode='numeric'] { text-align: right; font-variant-numeric: tabular-nums; }
+
+.pc-rule-preview {
+  border: 1px solid var(--admin-line, #e4e7e9);
+  border-radius: var(--admin-radius, 12px);
+  background: var(--admin-bg, #f5f6f7);
+  padding: 16px;
+}
+
+.pc-rule-preview > p {
+  color: var(--admin-muted, #69726e);
+  font-size: .85rem;
+  line-height: 1.45;
+}
+
+.pc-rule-preview-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pc-rule-preview-heading > svg { flex: none; color: var(--admin-accent-strong, #116849); }
+.pc-rule-preview-heading > h3 { font-size: .94rem; font-weight: 680; }
+.pc-rule-total {
+  display: grid;
+  justify-items: end;
+  min-width: 0;
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+.pc-rule-total span { color: var(--admin-muted, #69726e); font-size: .75rem; }
+.pc-rule-total strong { color: var(--admin-accent-strong, #116849); font-size: 1.13rem; font-weight: 710; }
+.pc-rule-combo-summary { display: grid; margin: 0; padding: 0; list-style: none; }
+.pc-rule-combo-summary li { display: flex; align-items: center; gap: 8px; padding-block: 8px; border-block-start: 1px solid var(--admin-line, #e4e7e9); }
+.pc-rule-combo-summary li div { display: grid; gap: 2px; }
+.pc-rule-combo-summary small { color: var(--admin-muted, #69726e); font-size: .76rem; }
+.pc-rule-combo-summary strong { color: var(--admin-ink, #181b1a); font-size: .875rem; font-weight: 620; overflow-wrap: anywhere; }
+.pc-rule-quantity-badge { flex: none; min-width: 33px; padding: 3px 5px; border-radius: 6px; background: var(--admin-surface, #fff); color: var(--admin-ink, #181b1a); text-align: center; font-size: .78rem; font-weight: 680; }
+
+.pc-rule-extras-toggle { min-height: 44px; width: fit-content; }
+.pc-rule-stock {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 6px;
+  color: var(--admin-muted, #69726e);
+  cursor: pointer;
+  white-space: nowrap;
+  font-size: .8rem;
+  font-weight: 625;
+}
+.pc-rule-stock:has(input:checked) { color: var(--admin-accent-strong, #116849); }
+.pc-rule-stock input, .pc-rule-weekdays input, .pc-rule-extras-toggle input { accent-color: var(--admin-accent, #15875c); }
+
+.pc-rule-extra-preview .menu-detail__section {
+  --theme-primary: var(--admin-accent-strong, #116849);
+  --theme-primary-raw: var(--admin-accent, #15875c);
+  --theme-ink: var(--admin-ink, #181b1a);
+  --theme-background: var(--admin-surface, #fff);
+  --menu-line: var(--admin-line, #e4e7e9);
+  --menu-muted: var(--admin-muted, #69726e);
+  margin: 0;
+  border-block-start: 1px solid var(--admin-line, #e4e7e9);
+  padding-block-start: 12px;
+}
+.pc-rule-extra-preview .menu-detail__option { background: var(--admin-surface, #fff); }
+
+.pc-rule-promotion-mode { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 12px; align-items: end; }
+.pc-rule-how {
+  display: flex; align-items: flex-start; gap: 8px; min-width: 0; min-height: 41px;
+  padding: 9px 10px; border-radius: 8px;
+  color: var(--admin-accent-strong, #116849); background: var(--admin-accent-soft, #e5f3ed);
+  font-size: .83rem; line-height: 1.4;
+}
+.pc-rule-how svg { flex: none; }
+.pc-rule-promo-total {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--admin-line, #e4e7e9);
+  border-radius: var(--admin-radius, 12px);
+  background: var(--admin-bg, #f5f6f7);
+  font-variant-numeric: tabular-nums;
+}
+.pc-rule-promo-total > span { display: grid; gap: 3px; }
+.pc-rule-promo-total small, .pc-rule-promo-total s { color: var(--admin-muted, #69726e); }
+.pc-rule-promo-total small { font-size: .75rem; }
+.pc-rule-promo-total strong { color: var(--admin-accent-strong, #116849); font-size: .97rem; }
+.pc-rule-date-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pc-rule-date-grid .rp-field, .pc-rule-date-grid input { min-width: 0; }
+.pc-rule-weekdays { border: 0; margin: 0; padding: 0; }
+.pc-rule-weekdays > legend { padding: 0; margin-bottom: 6px; }
+.pc-rule-weekdays > div { display: flex; flex-wrap: wrap; gap: 5px; }
+.pc-rule-weekdays label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding-inline: 7px;
+  border: 1px solid var(--admin-line, #e4e7e9);
+  border-radius: 7px;
+  font-size: .77rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.pc-rule-weekdays label:has(input:checked) { border-color: var(--admin-accent-strong, #116849); color: var(--admin-accent-strong, #116849); background: var(--admin-accent-soft, #e5f3ed); }
+
+@media (max-width: 620px) {
+  .pc-rule-panel, .pc-rule-preview { padding: 10px; }
+  .pc-rule-promotion-mode { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .pc-rule-weekdays label { min-height: 41px; }
+  .pc-rule-choice-settings { gap: 9px; }
+}
+@media (max-width: 480px) {
+  .pc-rule-date-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 400px) {
+  .pc-rule-choice-settings { grid-template-columns: minmax(0, 1fr); }
+  .pc-rule-promo-total { gap: 6px; padding: 10px 8px; }
+}

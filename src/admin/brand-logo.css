@@ -1,0 +1,4 @@
+.cv-brand { display: inline-flex; min-width: 0; align-items: center; gap: 10px; line-height: 1; white-space: nowrap; }
+.cv-brand img { display: block; width: 36px; height: 36px; flex: none; }
+.cv-brand-word { color: var(--admin-ink, #181b1a); font-family: var(--admin-font, 'Inter Variable', sans-serif); font-size: 1.21rem; font-weight: 760; letter-spacing: -.035em; }
+.cv-brand-word > span { color: var(--admin-accent-strong, #116849); }

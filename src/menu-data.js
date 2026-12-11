@@ -1,3 +1,5 @@
+import { getProductPricing, normalizeProduct } from './product-model.js'
+
 export const MENU_PATH = '/menu/sabor-guajiro'
 export const STORAGE_KEY = 'sabor-guajiro:carta:v1'
 
@@ -53,14 +55,14 @@ export const seedMenu = {
       description: 'Arroz cremoso cocido con canela y un toque de vainilla.',
       price: 12000, photo: '/images/arroz.webp', video: '', available: true,
     },
-  ],
+  ].map(normalizeProduct),
 }
 
 export function readMenu() {
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY))
     if (stored?.restaurant && Array.isArray(stored.categories) && Array.isArray(stored.dishes)) {
-      return stored
+      return { ...stored, dishes: stored.dishes.filter(Boolean).map(normalizeProduct) }
     }
   } catch {
     // A missing, blocked or damaged store falls back to the demo menu.
@@ -70,6 +72,12 @@ export function readMenu() {
 
 export function formatPrice(price) {
   return `$ ${formatNumber.format(price)}`
+}
+
+export function formatProductPrice(product, products, now) {
+  const pricing = getProductPricing(product, products, now)
+  if (!pricing.priceAvailable) return 'Consultar precio'
+  return `${pricing.from ? 'Desde ' : ''}${formatPrice(pricing.price)}`
 }
 
 export function newId() {

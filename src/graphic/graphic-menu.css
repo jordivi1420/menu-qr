@@ -1,0 +1,34 @@
+.graph-menu { width: 100%; min-width: 0; }
+.graph-menu__pages { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; min-width: 0; padding: 15px 12px 24px; }
+.graph-menu__page { min-width: 0; scroll-margin: 18px; }
+.graph-artboard-host { display: flex; min-width: 0; width: 100%; justify-content: center; contain: inline-size; }
+.graph-artboard-size { position: relative; max-width: 100%; overflow: clip; }
+.graph-artboard { position: absolute; inset: 0 auto auto 0; isolation: isolate; overflow: hidden; transform-origin: top left; background-position: center; }
+.graph-artboard__object { position: absolute; transform-origin: center; }
+.graph-dish-target { position: absolute; z-index: 1; padding: 0; pointer-events: none; color: var(--theme-primary); -webkit-tap-highlight-color: transparent; }
+.graph-dish-target:focus-visible { outline: none; }
+.graph-dish-hit, .graph-dish-marker, .graph-dish-emphasis { position: absolute; }
+.graph-dish-hit { pointer-events: auto; cursor: pointer; border-radius: 3px; transition: background-color var(--menu-motion-hover) ease-out; }
+.graph-dish-emphasis { height: 1px; background: currentColor; opacity: 0; transition: opacity var(--menu-motion-hover) ease-out; }
+.graph-dish-marker { display: grid; width: 14px; min-height: 16px; pointer-events: auto; cursor: pointer; place-items: start center; }
+.graph-dish-marker .menu-dish-indicators { flex-direction: column-reverse; gap: 1px; margin: 0; }
+.graph-dish-target:focus-visible .graph-dish-hit { outline: 2px solid currentColor; outline-offset: 1px; }
+.graph-dish-target:active .graph-dish-hit { background-color: color-mix(in srgb, currentColor 13%, transparent); transition-duration: 0ms; }
+@media (hover: hover) and (pointer: fine) {
+  .graph-dish-target:hover .graph-dish-hit { background-color: color-mix(in srgb, currentColor 7%, transparent); }
+  .graph-dish-target:hover .graph-dish-emphasis { opacity: .66; }
+}
+.graph-menu__pages-nav { display: flex; justify-content: center; flex-wrap: wrap; gap: 5px 14px; }
+.graph-menu__pages-nav a, .graph-menu__switch button { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; color: var(--theme-primary); font-weight: 680; font-size: .875rem; }
+.graph-menu__pages-nav a:hover { text-decoration: underline; }
+.graph-menu__switch { display: flex; justify-content: center; padding: 5px 12px 0; }
+.graph-menu__switch button { border-radius: 7px; border: 1px solid var(--menu-line); }
+.graph-reading { width: min(100%, 660px); margin-inline: auto; padding: 16px; }
+.graph-reading h2 { font: 720 2rem/1.12 var(--theme-font); }
+.graph-reading h3 { margin-block: 19px 5px; font-weight: 700; }
+.graph-reading li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding-block: 9px; border-bottom: 1px solid var(--menu-line); }
+.graph-reading li button { font-weight: 720; text-align: left; }
+.graph-reading li p { margin-top: 3px; color: var(--menu-muted); font-size: .875rem; }
+.graph-reading li > span { display: grid; align-content: start; justify-items: end; color: var(--theme-primary); white-space: nowrap; font-weight: 730; }
+.graph-reading li small { font-size: .75rem; }
+.graph-menu--preview .graph-menu__pages { padding: 8px 0 16px; }

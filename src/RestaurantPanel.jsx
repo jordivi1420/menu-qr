@@ -1,516 +1,342 @@
-import { useEffect, useRef, useState } from 'react';
-import {
-  ArrowLeft, ArrowUpRight, Check, ChevronDown, CircleAlert, Download, ImagePlus,
-  Layers, Pencil, Plus, QrCode, Search, Settings2, Trash2, Utensils, X,
-} from 'lucide-react';
-import QRCode from 'qrcode';
-import { formatPrice, MENU_PATH, newId, readImage, validVideoUrl } from './menu-data.js';
-import { BrandMark } from './shared.jsx';
-import './restaurant-panel.css';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { ArrowLeft, Check, CircleAlert, Plus, X } from 'lucide-react'
+import { DESIGN_EDITOR_PATH } from './app-routes.js'
+import AdminShell, { panelHref, panelSections } from './admin/AdminShell.jsx'
+import AdminContextPanel from './admin/AdminContextPanel.jsx'
+import AdminPreferences from './admin/AdminPreferences.jsx'
+import { AdminDigitalMenu, MenuOperations } from './admin/AdminOverview.jsx'
+import { notifyAdmin, useAdminActivity } from './admin/admin-activity.js'
+import { AdminCategories, CategoryForm, DeleteDialog, RestaurantForm } from './admin/AdminSettings.jsx'
+import useAdminPreference from './admin/useAdminPreference.js'
+import useMenuQR from './admin/useMenuQR.js'
+import { graphicSnapshot, storePublishedGraphic } from './graphic/graphic-publication.js'
+import { findProductDependents, validateProduct } from './product-model.js'
+import ProductInspector from './products/ProductInspector.jsx'
+import ProductInventory from './products/ProductInventory.jsx'
+import './admin/admin-tokens.css'
+import './restaurant-panel.css'
 
-const sections = [
-  { id: 'dishes', name: 'Platos', icon: Utensils },
-  { id: 'categories', name: 'Categorías', icon: Layers },
-  { id: 'restaurant', name: 'Restaurante', icon: Settings2 },
-];
+const AnalyticsOverview = lazy(() => import('./admin/AnalyticsOverview.jsx'))
+const GraphicGallery = lazy(() => import('./graphic/GraphicGallery.jsx'))
+const BrandIdentity = lazy(() => import('./design/BrandIdentity.jsx'))
+const ProductForm = lazy(() => import('./products/ProductForm.jsx'))
 
-const persistError = 'No se pudo guardar el cambio. Revisa si el navegador tiene espacio disponible y vuelve a intentarlo.';
-const localHost = ['localhost', '0.0.0.0', '[::1]'].includes(window.location.hostname)
-  || window.location.hostname.startsWith('127.');
-
-function Field({ label, id, error, hint, children, wide = false }) {
-  return (
-    <div className={`rp-field${wide ? ' rp-span' : ''}`}>
-      <label htmlFor={id}>{label}</label>
-      {children}
-      {error ? <span className="rp-field-error" id={`${id}-error`}>{error}</span> : null}
-      {hint ? <span className="rp-field-hint" id={`${id}-hint`}>{hint}</span> : null}
-    </div>
-  );
+function openGalleryEditor(id) {
+  const params = new URLSearchParams({ desde: 'biblioteca' })
+  if (id) params.set('plantilla', id)
+  window.location.assign(`${DESIGN_EDITOR_PATH}?${params}`)
 }
 
-function PhotoField({ label, photo, onChange, error, setError, pending, setPending, logo = false }) {
-  const input = useRef(null);
+function SectionLoading() {
+  return <p className="admin-loading-summary" role="status">Cargando sección…</p>
+}
 
-  async function handleFile(event) {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    setPending(true);
-    setError('');
-    try {
-      onChange(await readImage(file, { logo }));
-    } catch (error) {
-      setError(error.message || 'No se pudo abrir esa imagen. Intenta con otro archivo.');
-    } finally {
-      setPending(false);
-    }
+const headings = {
+  overview: 'Actividad y rendimiento de tu carta digital.',
+  dishes: 'Administra los productos, sus precios y su disponibilidad.',
+  categories: 'Agrupa los productos y cambia el orden de las categorías.',
+  campaigns: 'Configura combos y programa ofertas para tu carta.',
+  designs: 'Explora diseños editables con los productos de tu carta.',
+  brand: 'Administra los recursos de marca que utilizas en tus diseños.',
+  restaurant: 'Configura la información general que identifica a tu restaurante.',
+  qr: 'Consulta la carta publicada y comparte su código QR.',
+  settings: 'Personaliza cómo se abre el catálogo y el espacio que ocupan los paneles.',
+}
+
+class PanelError extends Error {}
+
+function getRoute() {
+  const params = new URLSearchParams(window.location.search)
+  const value = params.get('section')
+  const section = value === 'products' ? 'dishes' : value === 'combos' ? 'campaigns' : value
+  const availability = params.get('availability')
+  return {
+    section: Object.hasOwn(headings, section) ? section : 'overview',
+    availability: ['available', 'unavailable'].includes(availability) ? availability : '',
+    query: params.get('q') || '',
   }
-
-  const fieldId = logo ? 'restaurant-logo' : 'dish-photo';
-  return (
-    <div className="rp-field rp-span">
-      <label htmlFor={fieldId}>{label}</label>
-      <div className="rp-upload">
-        <div className={`rp-upload-preview${logo ? ' rp-upload-logo' : ''}`}>
-          {photo ? <img src={photo} alt="Vista previa" /> : logo ? <BrandMark size={28} /> : <ImagePlus size={23} aria-hidden="true" />}
-        </div>
-        <div className="rp-upload-actions">
-          <input ref={input} id={fieldId} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" onChange={handleFile} className="rp-sr-only" tabIndex={-1} />
-          <button type="button" className="rp-button rp-secondary" disabled={pending} onClick={() => input.current?.click()}>
-            <ImagePlus size={17} aria-hidden="true" />
-            {pending ? 'Procesando…' : photo ? 'Cambiar imagen' : `Subir ${logo ? 'logo' : 'foto'}`}
-          </button>
-          {photo ? <button type="button" className="rp-button rp-text-button" disabled={pending} onClick={() => { onChange(null); setError(''); }}>Quitar</button> : null}
-          {error ? <p role="alert" className="rp-field-error">{error}</p> : <p className="rp-field-hint">JPG, PNG o WebP</p>}
-        </div>
-      </div>
-    </div>
-  );
 }
 
-function FormActions({ onCancel, pending, label = 'Guardar cambios' }) {
-  return (
-    <div className="rp-form-actions rp-span">
-      {onCancel ? <button type="button" className="rp-button rp-secondary" onClick={onCancel}>Cancelar</button> : null}
-      <button className="rp-button rp-primary" type="submit" disabled={pending}>
-        <Check size={18} aria-hidden="true" /> {label}
-      </button>
-    </div>
-  );
-}
-
-function DishForm({ dish, categories, onCancel, onSave }) {
-  const [draft, setDraft] = useState(() => dish ? { ...dish, price: String(dish.price) } : {
-    name: '', description: '', price: '', categoryId: categories[0]?.id || '', photo: null, video: '', available: true,
-  });
-  const [errors, setErrors] = useState({});
-  const [photoError, setPhotoError] = useState('');
-  const [pending, setPending] = useState(false);
-
-  function change(key, value) {
-    setDraft((current) => ({ ...current, [key]: value }));
-    setErrors((current) => ({ ...current, [key]: '' }));
-  }
-
-  function handleSubmit(event) {
-    event.preventDefault();
-    const name = draft.name.trim();
-    const description = draft.description.trim();
-    const video = (draft.video || '').trim();
-    const price = Number(draft.price);
-    const nextErrors = {};
-    if (!name) nextErrors.name = 'Escribe el nombre del plato.';
-    if (!description) nextErrors.description = 'Escribe una descripción breve.';
-    if (!draft.price.trim() || !/^\d+$/.test(draft.price.trim()) || !Number.isSafeInteger(price) || price <= 0) {
-      nextErrors.price = 'Escribe un precio mayor que cero, sin puntos ni decimales.';
-    }
-    if (!categories.some(({ id }) => id === draft.categoryId)) nextErrors.categoryId = 'Selecciona una categoría.';
-    if (!validVideoUrl(video)) nextErrors.video = 'Pega un enlace completo que empiece con https:// o http://.';
-    setErrors(nextErrors);
-    const firstError = Object.keys(nextErrors)[0];
-    if (firstError) {
-      event.currentTarget.elements.namedItem(firstError)?.focus();
-      return;
-    }
-    if (!pending) onSave({ ...draft, id: dish?.id || newId(), name, description, price, video });
-  }
-
-  return (
-    <form onSubmit={handleSubmit} noValidate className="rp-form">
-      <Field id="dish-name" label="Nombre del plato" error={errors.name} wide>
-        <input id="dish-name" name="name" value={draft.name} onChange={(event) => change('name', event.target.value)} maxLength={80} required autoFocus aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'dish-name-error' : undefined} />
-      </Field>
-      <Field id="dish-price" label="Precio (COP)" error={errors.price}>
-        <input id="dish-price" name="price" inputMode="numeric" value={draft.price} onChange={(event) => change('price', event.target.value)} maxLength={9} required aria-invalid={Boolean(errors.price)} aria-describedby={errors.price ? 'dish-price-error' : undefined} placeholder="32000" />
-      </Field>
-      <Field id="dish-category" label="Categoría" error={errors.categoryId}>
-        <span className="rp-select-wrap">
-          <select id="dish-category" name="categoryId" value={draft.categoryId} onChange={(event) => change('categoryId', event.target.value)} required aria-invalid={Boolean(errors.categoryId)} aria-describedby={errors.categoryId ? 'dish-category-error' : undefined}>
-            <option value="">Selecciona una categoría</option>
-            {categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-          </select>
-          <ChevronDown size={16} aria-hidden="true" />
-        </span>
-      </Field>
-      <Field id="dish-description" label="Descripción" error={errors.description} wide>
-        <textarea id="dish-description" name="description" value={draft.description} onChange={(event) => change('description', event.target.value)} maxLength={250} rows={3} required aria-invalid={Boolean(errors.description)} aria-describedby={errors.description ? 'dish-description-error' : undefined} />
-      </Field>
-      <PhotoField label="Foto" photo={draft.photo} onChange={(value) => change('photo', value)} error={photoError} setError={setPhotoError} pending={pending} setPending={setPending} />
-      <Field id="dish-video" label="Enlace de video (opcional)" error={errors.video} wide>
-        <input id="dish-video" name="video" type="text" inputMode="url" value={draft.video || ''} onChange={(event) => change('video', event.target.value)} maxLength={2000} aria-invalid={Boolean(errors.video)} aria-describedby={errors.video ? 'dish-video-error' : undefined} placeholder="https://…" />
-      </Field>
-      <label className="rp-form-checkbox rp-span">
-        <input type="checkbox" checked={draft.available} onChange={(event) => change('available', event.target.checked)} />
-        Disponible en la carta
-      </label>
-      <FormActions onCancel={onCancel} pending={pending} label={dish ? 'Guardar cambios' : 'Guardar plato'} />
-    </form>
-  );
-}
-
-function CategoryForm({ category, categories, onCancel, onSave }) {
-  const [name, setName] = useState(category?.name || '');
-  const [error, setError] = useState('');
-
-  function handleSubmit(event) {
-    event.preventDefault();
-    const trimmed = name.trim();
-    const duplicate = categories.some((item) => item.id !== category?.id && item.name.localeCompare(trimmed, 'es', { sensitivity: 'base' }) === 0);
-    if (!trimmed || duplicate) {
-      setError(duplicate ? 'Ya existe una categoría con ese nombre.' : 'Escribe un nombre para la categoría.');
-      event.currentTarget.elements.namedItem('name')?.focus();
-      return;
-    }
-    onSave({ id: category?.id || newId(), name: trimmed });
-  }
-
-  return (
-    <form onSubmit={handleSubmit} noValidate className="rp-form">
-      <Field id="category-name" label="Nombre de la categoría" error={error} wide>
-        <input id="category-name" name="name" value={name} onChange={(event) => { setName(event.target.value); setError(''); }} maxLength={40} required autoFocus aria-invalid={Boolean(error)} aria-describedby={error ? 'category-name-error' : undefined} />
-      </Field>
-      <FormActions onCancel={onCancel} label={category ? 'Guardar cambios' : 'Guardar categoría'} />
-    </form>
-  );
-}
-
-function RestaurantForm({ restaurant, onSave }) {
-  const [draft, setDraft] = useState(restaurant);
-  const [error, setError] = useState('');
-  const [logoError, setLogoError] = useState('');
-  const [pending, setPending] = useState(false);
-
-  function handleSubmit(event) {
-    event.preventDefault();
-    if (!draft.name.trim()) {
-      setError('Escribe el nombre del restaurante.');
-      event.currentTarget.elements.namedItem('name')?.focus();
-      return;
-    }
-    if (!pending) onSave({ ...draft, name: draft.name.trim() });
-  }
-
-  return (
-    <form className="rp-form" onSubmit={handleSubmit} noValidate>
-      <Field id="restaurant-name" label="Nombre del restaurante" error={error} wide>
-        <input id="restaurant-name" name="name" value={draft.name} onChange={(event) => { setDraft({ ...draft, name: event.target.value }); setError(''); }} maxLength={60} required aria-invalid={Boolean(error)} aria-describedby={error ? 'restaurant-name-error' : undefined} />
-      </Field>
-      <PhotoField label="Logo" photo={draft.logo} onChange={(logo) => setDraft((current) => ({ ...current, logo }))} error={logoError} setError={setLogoError} pending={pending} setPending={setPending} logo />
-      <Field id="restaurant-color" label="Color principal de la carta" wide>
-        <div className="rp-color">
-          <input id="restaurant-color" type="color" value={draft.color} onChange={(event) => setDraft({ ...draft, color: event.target.value })} />
-          <span>{draft.color.toUpperCase()}</span>
-        </div>
-      </Field>
-      <FormActions pending={pending} />
-    </form>
-  );
-}
-
-function DeleteDialog({ target, count, onCancel, onConfirm }) {
-  const dialogRef = useRef(null);
-  const cancelRef = useRef(null);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    dialog.showModal();
-    cancelRef.current?.focus();
-    return () => dialog.close();
-  }, []);
-
-  const title = target.type === 'dish' ? 'Eliminar plato' : 'Eliminar categoría';
-  return (
-    <dialog ref={dialogRef} className="rp-delete-dialog" aria-labelledby="rp-delete-title" aria-describedby="rp-delete-message" onCancel={(event) => { event.preventDefault(); onCancel(); }}>
-      <div className="rp-delete-icon"><Trash2 size={22} aria-hidden="true" /></div>
-      <h2 id="rp-delete-title">{title}</h2>
-      <p id="rp-delete-message">
-        Se eliminará <strong>«{target.item.name}»</strong> de la carta.{' '}
-        {count > 0 && (count === 1 ? 'También se eliminará el plato de esta categoría. ' : `También se eliminarán los ${count} platos de esta categoría. `)}
-        Esta acción es permanente.
-      </p>
-      <div className="rp-dialog-actions">
-        <button type="button" ref={cancelRef} className="rp-button rp-secondary" onClick={onCancel}>Cancelar</button>
-        <button type="button" className="rp-button rp-danger" onClick={onConfirm}>{title}</button>
-      </div>
-    </dialog>
-  );
-}
-
-function DishList({ dishes, categoryById, onToggle, onEdit, onDelete }) {
-  return (
-    <div className="rp-table" role="table" aria-label="Platos de la carta">
-      <div className="rp-table-head rp-dish-grid" role="row">
-        <div role="columnheader">Plato</div>
-        <div role="columnheader">Categoría</div>
-        <div role="columnheader">Precio</div>
-        <div role="columnheader">Disponibilidad</div>
-        <div role="columnheader" className="rp-actions-heading">Acciones</div>
-      </div>
-      {dishes.map((dish) => (
-        <div key={dish.id} className="rp-dish-grid rp-table-row" role="row">
-          <div className="rp-dish-cell" role="cell">
-            {dish.photo ? <img src={dish.photo} alt="" loading="lazy" className="rp-dish-photo" /> : <span className="rp-dish-photo rp-dish-photo-empty"><Utensils size={18} aria-hidden="true" /></span>}
-            <div className="rp-dish-name"><strong>{dish.name}</strong><span aria-hidden="true" className="rp-mobile-category">{categoryById[dish.categoryId]}</span></div>
-          </div>
-          <div className="rp-category-cell" role="cell">{categoryById[dish.categoryId]}</div>
-          <div className="rp-price-cell" role="cell">{formatPrice(dish.price)}</div>
-          <div className="rp-state-cell" role="cell">
-            <button type="button" className={`rp-availability ${dish.available ? 'is-available' : 'is-sold'}`} role="switch" aria-checked={dish.available} aria-label={`Disponibilidad de ${dish.name}`} onClick={() => onToggle(dish)}>
-              <span className="rp-switch" aria-hidden="true" /><span>{dish.available ? 'Disponible' : 'Agotado'}</span>
-            </button>
-          </div>
-          <div className="rp-row-actions" role="cell">
-            <button type="button" className="rp-icon-button" onClick={() => onEdit(dish)} aria-label={`Editar ${dish.name}`} title={`Editar ${dish.name}`}><Pencil size={17} aria-hidden="true" /></button>
-            <button type="button" className="rp-icon-button rp-delete-button" onClick={() => onDelete(dish)} aria-label={`Eliminar ${dish.name}`} title={`Eliminar ${dish.name}`}><Trash2 size={17} aria-hidden="true" /></button>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
+function getDependencyError(catalog, type, item) {
+  const affected = type === 'dish' ? [item.id] : catalog.filter(({ categoryId }) => categoryId === item.id).map(({ id }) => id)
+  const dropping = new Set(affected)
+  const dependents = [...new Set(affected.flatMap((id) => findProductDependents(catalog, id).filter((product) => !dropping.has(product.id)).map((product) => product.name)))]
+  return dependents.length ? `No puedes eliminarlo porque se usa en ${dependents.map((name) => `«${name}»`).join(', ')}. Actualiza primero esos combos o promociones.` : ''
 }
 
 export default function RestaurantPanel({ data, updateData }) {
-  const [section, setSection] = useState('dishes');
-  const [editor, setEditor] = useState(null);
-  const [deleteTarget, setDeleteTarget] = useState(null);
-  const [notice, setNotice] = useState(null);
-  const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState('');
-  const [downloading, setDownloading] = useState(false);
-  const heading = useRef(null);
-  const focusHeading = useRef(false);
-  const deletingButton = useRef(null);
-  const { restaurant, categories, dishes } = data;
-  const categoryById = Object.fromEntries(categories.map(({ id, name }) => [id, name]));
-  const query = search.trim().toLocaleLowerCase('es-CO');
-  const visibleDishes = dishes.filter((dish) => (!filter || dish.categoryId === filter) && dish.name.toLocaleLowerCase('es-CO').includes(query));
-  const soldCount = dishes.filter(({ available }) => !available).length;
-  const attachedCount = deleteTarget?.type === 'category' ? dishes.filter(({ categoryId }) => categoryId === deleteTarget.item.id).length : 0;
+  const [route, setRoute] = useState(getRoute)
+  const [editor, setEditor] = useState(null)
+  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [notice, setNotice] = useState(null)
+  const [selectedId, setSelectedId] = useState(null)
+  const [contextOpen, setContextOpen] = useState(false)
+  const [query, setQuery] = useState(route.query)
+  const activity = useAdminActivity()
+  // The existing sidebar preference remains readable after renaming the product.
+  const [sidebarCollapsed, setSidebarCollapsed] = useAdminPreference('menuqr:sidebar:collapsed', false, [true, false])
+  const [contextCollapsed, setContextCollapsed] = useAdminPreference('cartaviva:context:collapsed', false, [true, false])
+  const [view, setView] = useAdminPreference('cartaviva:catalog:view', 'grid', ['grid', 'table'])
+  const closeContext = useCallback(() => setContextOpen(false), [])
+  const heading = useRef(null)
+  const restoreHeading = useRef(false)
+  const deletingButton = useRef(null)
+  const { section, availability } = route
+  const { restaurant, categories, dishes } = data
+  const inProducts = section === 'dishes' || section === 'campaigns'
+  const qr = useMenuQR((type, text) => setNotice({ type, text }))
+  const focusPageHeading = useCallback((node) => {
+    if (!node || !restoreHeading.current) return
+    restoreHeading.current = false
+    node.focus({ preventScroll: true })
+    node.scrollIntoView({ block: 'nearest' })
+  }, [])
+  const overviewHeading = useCallback((node) => {
+    heading.current = node
+    focusPageHeading(node)
+  }, [focusPageHeading])
 
   useEffect(() => {
-    if (focusHeading.current) {
-      heading.current?.focus();
-      heading.current?.scrollIntoView({ block: 'nearest' });
-      focusHeading.current = false;
+    const pop = () => {
+      restoreHeading.current = true
+      const next = getRoute()
+      setRoute(next)
+      setEditor(null)
+      setDeleteTarget(null)
+      setNotice(null)
+      setSelectedId(null)
+      setQuery(next.query)
+      setContextOpen(false)
     }
-  }, [section, editor]);
+    window.addEventListener('popstate', pop)
+    return () => window.removeEventListener('popstate', pop)
+  }, [])
 
-  function switchSection(next) {
-    if (section === next && !editor) return;
-    focusHeading.current = true;
-    setSection(next);
-    setEditor(null);
-    setNotice(null);
+  useEffect(() => {
+    if (editor?.initialFocus) restoreHeading.current = false
+    else focusPageHeading(heading.current)
+  }, [route, editor, focusPageHeading])
+
+  function navigate(next, filter = '', search = '') {
+    if (next === section && filter === availability && !editor) return
+    const target = new URL(panelHref(next), window.location.origin)
+    if (filter) target.searchParams.set('availability', filter)
+    if (search) target.searchParams.set('q', search)
+    if (next !== section || filter !== availability) window.history.pushState(null, '', target.pathname + target.search)
+    window.scrollTo(0, 0)
+    restoreHeading.current = true
+    setRoute({ section: next, availability: filter })
+    setEditor(null)
+    setNotice(null)
+    setContextOpen(false)
+    setSelectedId(null)
+    setQuery(search)
   }
 
-  function openEditor(item = null) {
-    setEditor({ item });
-    setNotice(null);
-    heading.current?.scrollIntoView({ block: 'nearest' });
+  function selectDish(dish) {
+    setSelectedId(dish.id)
+    if (contextCollapsed) setContextCollapsed(false)
+    setContextOpen(true)
+  }
+
+  const save = useCallback((updater, message) => {
+    let issue = ''
+    const saved = updateData((current) => {
+      try { return updater(current) }
+      catch (error) {
+        if (error instanceof PanelError) issue = error.message
+        throw error
+      }
+    })
+    setNotice(saved ? { type: 'success', text: message } : {
+      type: 'error', text: issue || 'No se pudo guardar el cambio. Revisa si el navegador tiene espacio disponible y vuelve a intentarlo.',
+    })
+    if (saved) notifyAdmin(message)
+    return saved
+  }, [updateData])
+
+  const applyGalleryTemplate = useCallback((document) => save(
+    (current) => storePublishedGraphic(current, graphicSnapshot(document, current.dishes)),
+    'Plantilla aplicada. La carta publicada se ha actualizado.',
+  ), [save])
+
+  function openEditor(item = null, initialFocus) {
+    restoreHeading.current = true
+    setEditor({ item, initialFocus })
+    setNotice(null)
+    setContextOpen(false)
+  }
+
+  function createProduct(type = 'simple') {
+    if (!categories.length) {
+      navigate('categories')
+      openEditor()
+      return
+    }
+    if (!inProducts) navigate('dishes')
+    restoreHeading.current = true
+    setEditor({ item: null, initialType: type })
+    setNotice(null)
+    setContextOpen(false)
   }
 
   function closeEditor() {
-    focusHeading.current = true;
-    setEditor(null);
-    setNotice(null);
-  }
-
-  function save(updater, message) {
-    if (!updateData(updater)) {
-      setNotice({ type: 'error', text: persistError });
-      return false;
-    }
-    setNotice({ type: 'success', text: message });
-    return true;
+    restoreHeading.current = true
+    setEditor(null)
+    setNotice(null)
   }
 
   function saveItem(item) {
-    const editing = Boolean(editor.item);
-    const label = section === 'dishes' ? 'Plato guardado.' : 'Categoría guardada.';
-    const didSave = save((current) => ({
-      ...current,
-      [section]: editing ? current[section].map((entry) => entry.id === item.id ? item : entry) : [...current[section], item],
-    }), label);
-    if (!didSave) return;
-    if (!editing && section === 'dishes') {
-      setSearch('');
-      setFilter('');
+    const editing = Boolean(editor.item)
+    const collection = inProducts ? 'dishes' : 'categories'
+    const noun = inProducts ? 'Producto guardado.' : 'Categoría guardada.'
+    const saved = save((current) => {
+      if (editing && !current[collection].some(({ id }) => id === item.id)) throw new PanelError('Este registro ya no está disponible para editar.')
+      if (inProducts) {
+        const error = validateProduct(item, current.dishes)
+        if (error) throw new PanelError(error)
+        if (!current.categories.some(({ id }) => id === item.categoryId)) throw new PanelError('La categoría ya no está disponible. Elige otra categoría.')
+      } else if (current.categories.some(({ id, name }) => id !== item.id && name.localeCompare(item.name, 'es', { sensitivity: 'base' }) === 0)) {
+        throw new PanelError('Ya existe una categoría con ese nombre.')
+      }
+      return {
+        ...current, [collection]: editing ? current[collection].map((entry) => entry.id === item.id ? item : entry) : [...current[collection], item],
+      }
+    }, noun)
+    if (saved) {
+      restoreHeading.current = true
+      setEditor(null)
     }
-    focusHeading.current = true;
-    setEditor(null);
   }
 
   function toggleDish(dish) {
-    const available = !dish.available;
-    save((current) => ({
-      ...current,
-      dishes: current.dishes.map((item) => item.id === dish.id ? { ...item, available } : item),
-    }), `«${dish.name}» está ${available ? 'disponible' : 'agotado'} en la carta.`);
+    return save((current) => {
+      if (!current.dishes.some(({ id }) => id === dish.id)) throw new PanelError('El producto ya no está en el catálogo.')
+      return { ...current, dishes: current.dishes.map((item) => item.id === dish.id ? { ...item, available: item.available === false } : item) }
+    }, `Estado de «${dish.name}» actualizado.`)
+  }
+
+  function bulkAvailability(ids, available) {
+    const selection = new Set(ids)
+    if (!selection.size) return false
+    return save((current) => ({ ...current, dishes: current.dishes.map((dish) => selection.has(dish.id) ? { ...dish, available } : dish) }),
+      selection.size === 1 ? 'Disponibilidad actualizada.' : `Disponibilidad actualizada para ${selection.size} productos.`)
+  }
+
+  function quickPrice(dish, price) {
+    return save((current) => {
+      const product = current.dishes.find(({ id }) => id === dish.id)
+      if (!product || !['simple', 'combo'].includes(product.type || 'simple')) throw new PanelError('Abre el editor del producto para cambiar sus precios.')
+      if (!Number.isInteger(price) || price < 1 || price > 99999999) throw new PanelError('Ingresa un precio mayor que cero en pesos colombianos, sin decimales.')
+      if (product.type !== 'combo' && product.promoPrice != null && price <= product.promoPrice) {
+        throw new PanelError('El precio normal debe ser mayor que el precio promocional. Ajusta ambos en el editor del producto.')
+      }
+      return { ...current, dishes: current.dishes.map((item) => item.id === dish.id ? { ...item, price } : item) }
+    }, `Precio de «${dish.name}» actualizado.`)
+  }
+
+  function reorderCategory(id, destination) {
+    if (id === destination || !destination) return
+    save((current) => {
+      const from = current.categories.findIndex((category) => category.id === id)
+      const to = current.categories.findIndex((category) => category.id === destination)
+      if (from < 0 || to < 0) throw new PanelError('La lista de categorías cambió. Intenta moverla de nuevo.')
+      const ordered = [...current.categories]
+      const [category] = ordered.splice(from, 1)
+      ordered.splice(to, 0, category)
+      return { ...current, categories: ordered }
+    }, 'Orden de categorías actualizado.')
   }
 
   function confirmDelete(type, item) {
-    deletingButton.current = document.activeElement;
-    setDeleteTarget({ type, item });
+    const error = getDependencyError(dishes, type, item)
+    if (error) {
+      setNotice({ type: 'error', text: error })
+      return
+    }
+    deletingButton.current = document.activeElement
+    setDeleteTarget({ type, item })
   }
 
   function cancelDelete() {
-    setDeleteTarget(null);
-    requestAnimationFrame(() => deletingButton.current?.focus());
+    setDeleteTarget(null)
+    requestAnimationFrame(() => (deletingButton.current?.isConnected ? deletingButton.current : heading.current)?.focus({ preventScroll: true }))
   }
 
   function deleteItem() {
-    const { type, item } = deleteTarget;
-    const deletingDish = type === 'dish';
-    const didSave = save((current) => deletingDish ? {
-      ...current,
-      dishes: current.dishes.filter(({ id }) => id !== item.id),
-    } : {
-      ...current,
-      categories: current.categories.filter(({ id }) => id !== item.id),
-      dishes: current.dishes.filter(({ categoryId }) => categoryId !== item.id),
-    }, deletingDish ? 'Plato eliminado de la carta.' : 'Categoría eliminada de la carta.');
-    if (didSave && !deletingDish && filter === item.id) setFilter('');
-    setDeleteTarget(null);
-    requestAnimationFrame(() => heading.current?.focus());
+    const { type, item } = deleteTarget
+    const isDish = type === 'dish'
+    save((current) => {
+      const error = getDependencyError(current.dishes, type, item)
+      if (error) throw new PanelError(error)
+      return isDish
+        ? { ...current, dishes: current.dishes.filter(({ id }) => id !== item.id) }
+        : { ...current, categories: current.categories.filter(({ id }) => id !== item.id), dishes: current.dishes.filter(({ categoryId }) => categoryId !== item.id) }
+    }, isDish ? 'Producto eliminado de la carta.' : 'Categoría eliminada de la carta.')
+    setDeleteTarget(null)
+    requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }))
   }
 
-  async function downloadQR() {
-    setDownloading(true);
-    try {
-      const dataUrl = await QRCode.toDataURL(new URL(MENU_PATH, window.location.origin).href, {
-        width: 768,
-        margin: 4,
-        errorCorrectionLevel: 'M',
-      });
-      const link = document.createElement('a');
-      link.href = dataUrl;
-      link.download = 'sabor-guajiro-qr.png';
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setNotice({
-        type: 'success',
-        text: localHost ? 'QR descargado en PNG. Para escanearlo desde otro celular, vuelve a descargarlo desde una URL accesible.' : 'QR descargado en PNG.',
-      });
-    } catch {
-      setNotice({ type: 'error', text: 'No se pudo generar el QR. Intenta descargarlo de nuevo.' });
-    } finally {
-      setDownloading(false);
-    }
-  }
+  const newLabels = { simple: 'Nuevo producto', variant: 'Nuevo producto', combo: 'Nuevo combo', promotion: 'Nueva promoción' }
+  const editorHeading = inProducts ? editor?.item ? 'Editar producto' : newLabels[editor?.initialType || 'simple'] : editor?.item ? 'Editar categoría' : 'Nueva categoría'
+  const title = editor ? editorHeading : panelSections[section].title
+  const qrProps = { ...qr, openSection: () => navigate('qr') }
+  const deleteCount = deleteTarget?.type === 'category' ? dishes.filter(({ categoryId }) => categoryId === deleteTarget.item.id).length : 0
+  const inspectable = section === 'campaigns' ? dishes.filter(({ type }) => type === 'combo' || type === 'promotion') : dishes
+  const selectedDish = inspectable.find(({ id }) => id === selectedId)
+    || inspectable.reduce((first, dish) => !first || dish.name.localeCompare(first.name, 'es') < 0 ? dish : first, null)
+  const hasContext = inProducts && !editor
+  const layout = `admin-board${hasContext ? ' admin-board-context' : ''}${contextCollapsed ? ' admin-board-context-collapsed' : ''}`
 
-  const itemLabel = section === 'dishes' ? 'plato' : 'categoría';
-  const editorTitle = editor?.item ? `Editar ${itemLabel}` : section === 'dishes' ? 'Nuevo plato' : 'Nueva categoría';
-  const headingText = editor ? editorTitle : sections.find(({ id }) => id === section).name;
-  return (
-    <div className="restaurant-panel">
-      <aside className="rp-sidebar">
-        <div className="rp-brand">
-          <div className="rp-brand-mark">
-            {restaurant.logo ? <img src={restaurant.logo} alt="" /> : <BrandMark size={25} />}
-          </div>
-          <div className="rp-brand-label"><strong>{restaurant.name}</strong><span>Panel del restaurante</span></div>
-        </div>
-        <nav className="rp-nav" aria-label="Administrar la carta">
-          {sections.map(({ id, name, icon: Icon }) => (
-            <button type="button" key={id} onClick={() => switchSection(id)} className="rp-nav-button" aria-current={section === id ? 'page' : undefined}>
-              <Icon size={18} aria-hidden="true" /><span>{name}</span>
-            </button>
-          ))}
-        </nav>
-      </aside>
+  return <AdminShell restaurant={restaurant} section={section} editing={Boolean(editor)} onNavigate={navigate}
+    collapsed={sidebarCollapsed} setCollapsed={setSidebarCollapsed} query={query} onQueryChange={setQuery} activity={activity}
+    onSearch={() => { if (section !== 'dishes' || editor) navigate('dishes', '', query) }}>
+    <div className={`admin-content admin-content-${section} ${layout}`}>
+      <div className="admin-main-column">
+      {editor && <button className="rp-back" type="button" onClick={closeEditor}><ArrowLeft size={17} aria-hidden="true" />Volver a {panelSections[section].title.toLocaleLowerCase('es')}</button>}
+      {section !== 'overview' && <header className="admin-page-header">
+        <div><h1 ref={heading} tabIndex={-1}>{title}</h1>{!editor && <p>{headings[section]}</p>}</div>
+        {!editor && section === 'dishes' && <div className="admin-page-actions">
+          <button type="button" className="rp-button rp-primary" onClick={() => createProduct()}><Plus size={18} aria-hidden="true" /> Nuevo producto</button>
+        </div>}
+        {!editor && section === 'categories' && <button type="button" className="rp-button rp-primary" onClick={() => openEditor()}>
+          <Plus size={18} aria-hidden="true" /> Nueva categoría
+        </button>}
+      </header>}
 
-      <main className="rp-main">
-        <div className="rp-content">
-          {editor ? <button type="button" className="rp-back" onClick={closeEditor}><ArrowLeft size={17} aria-hidden="true" /> Volver a {section === 'dishes' ? 'platos' : 'categorías'}</button> : null}
-          <header className="rp-page-header">
-            <div>
-              <h1 ref={heading} tabIndex={-1}>{headingText}</h1>
-              {!editor && section === 'dishes' && <p>Gestiona los precios y la disponibilidad de tu carta.</p>}
-              {!editor && section === 'categories' && <p>Organiza los platos que aparecen en la carta.</p>}
-              {section === 'restaurant' && <p>Personaliza la identidad que verán tus clientes.</p>}
-            </div>
-            {!editor && <div className="rp-header-actions">
-              <a className="rp-button rp-secondary" href={MENU_PATH}><ArrowUpRight size={18} aria-hidden="true" /> Ver carta</a>
-              <button type="button" className="rp-button rp-primary" onClick={downloadQR} disabled={downloading}><Download size={18} aria-hidden="true" /> {downloading ? 'Generando QR…' : 'Descargar QR'}</button>
-            </div>}
-          </header>
+      {notice && <div className={`rp-notice rp-notice-${notice.type}`} role={notice.type === 'error' ? 'alert' : 'status'}>
+        {notice.type === 'error' ? <CircleAlert size={18} aria-hidden="true" /> : <Check size={18} aria-hidden="true" />}
+        <span>{notice.text}</span><button type="button" className="rp-icon-button" onClick={() => setNotice(null)} aria-label="Cerrar mensaje"><X size={17} aria-hidden="true" /></button>
+      </div>}
 
-          {notice && <div className={`rp-notice rp-notice-${notice.type}`} role={notice.type === 'error' ? 'alert' : 'status'}>
-            {notice.type === 'error' ? <CircleAlert size={18} aria-hidden="true" /> : <Check size={18} aria-hidden="true" />}
-            <span>{notice.text}</span>
-            <button type="button" className="rp-icon-button" onClick={() => setNotice(null)} aria-label="Cerrar mensaje"><X size={16} aria-hidden="true" /></button>
-          </div>}
-
-          {editor && section === 'dishes' && <DishForm dish={editor.item} categories={categories} onCancel={closeEditor} onSave={saveItem} />}
-          {editor && section === 'categories' && <CategoryForm category={editor.item} categories={categories} onCancel={closeEditor} onSave={saveItem} />}
-          {!editor && section === 'dishes' && <>
-            <div className="rp-toolbar">
-              <div className="rp-filters">
-                <label className="rp-search">
-                  <Search size={17} aria-hidden="true" />
-                  <input type="search" aria-label="Buscar platos" placeholder="Buscar…" value={search} onChange={(event) => setSearch(event.target.value)} />
-                </label>
-                <span className="rp-select-wrap rp-filter">
-                  <select aria-label="Filtrar por categoría" value={filter} onChange={(event) => setFilter(event.target.value)}>
-                    <option value="">Todas las categorías</option>
-                    {categories.map(({ id, name }) => <option value={id} key={id}>{name}</option>)}
-                  </select>
-                  <ChevronDown size={15} aria-hidden="true" />
-                </span>
-              </div>
-              <button type="button" className="rp-button rp-new" onClick={() => categories.length ? openEditor() : switchSection('categories')}>
-                <Plus size={18} aria-hidden="true" /> {categories.length ? 'Nuevo plato' : 'Crear una categoría'}
-              </button>
-            </div>
-
-            {visibleDishes.length ? <DishList dishes={visibleDishes} categoryById={categoryById} onToggle={toggleDish} onEdit={openEditor} onDelete={(dish) => confirmDelete('dish', dish)} /> : <div className="rp-empty">
-              <Utensils size={24} aria-hidden="true" />
-              <h2>{dishes.length ? 'No hay resultados' : 'Aún no hay platos'}</h2>
-              <p>{dishes.length ? 'Prueba con otro nombre o cambia la categoría del filtro.' : categories.length ? 'Agrega un plato para empezar tu carta.' : 'Crea una categoría para poder agregar platos.'}</p>
-            </div>}
-            <p className="rp-list-summary">
-              {query || filter ? `${visibleDishes.length} de ${dishes.length} platos` : `${dishes.length} ${dishes.length === 1 ? 'plato' : 'platos'}`}
-              {soldCount > 0 ? ` · ${soldCount} ${soldCount === 1 ? 'agotado' : 'agotados'}` : ''}
-            </p>
-          </>}
-
-          {!editor && section === 'categories' && <>
-            <div className="rp-toolbar rp-category-toolbar">
-              <p className="rp-list-summary">{categories.length} {categories.length === 1 ? 'categoría' : 'categorías'}</p>
-              <button type="button" className="rp-button rp-new" onClick={() => openEditor()}><Plus size={18} aria-hidden="true" /> Nueva categoría</button>
-            </div>
-            {categories.length ? <ul className="rp-category-list">
-              {categories.map((category) => {
-                const count = dishes.filter(({ categoryId }) => categoryId === category.id).length;
-                return <li key={category.id}>
-                  <div className="rp-category-item">
-                    <span className="rp-category-icon"><Layers size={18} aria-hidden="true" /></span>
-                    <div><strong>{category.name}</strong><span>{count} {count === 1 ? 'plato' : 'platos'}</span></div>
-                  </div>
-                  <div className="rp-row-actions">
-                    <button type="button" className="rp-icon-button" onClick={() => openEditor(category)} aria-label={`Editar ${category.name}`} title={`Editar ${category.name}`}><Pencil size={17} aria-hidden="true" /></button>
-                    <button type="button" className="rp-icon-button rp-delete-button" onClick={() => confirmDelete('category', category)} aria-label={`Eliminar ${category.name}`} title={`Eliminar ${category.name}`}><Trash2 size={17} aria-hidden="true" /></button>
-                  </div>
-                </li>;
-              })}
-            </ul> : <div className="rp-empty"><Layers size={24} aria-hidden="true" /><h2>Aún no hay categorías</h2><p>Crea una categoría para organizar tu carta.</p></div>}
-          </>}
-
-          {section === 'restaurant' && <RestaurantForm restaurant={restaurant} onSave={(next) => save((current) => ({ ...current, restaurant: next }), 'Datos del restaurante guardados.')} />}
-
-          {!editor && <div className="rp-qr-note">
-            <div className="rp-qr-icon"><QrCode size={22} strokeWidth={1.8} aria-hidden="true" /></div>
-            <div>
-              <h2>El mismo QR para todas las mesas</h2>
-              <p>La dirección de la carta se conserva cuando editas el menú. Los cambios de esta demo se guardan en este navegador.</p>
-              {localHost && <p>Para escanear el QR desde otro celular necesitas abrir la demo en una URL accesible y descargar el QR desde allí.</p>}
-            </div>
-          </div>}
-        </div>
-      </main>
-      {deleteTarget && <DeleteDialog target={deleteTarget} count={attachedCount} onCancel={cancelDelete} onConfirm={deleteItem} />}
+      {section === 'overview' && <Suspense fallback={<p className="admin-loading-summary" role="status">Cargando el resumen…</p>}>
+        <AnalyticsOverview data={data} heading={overviewHeading}>
+          <MenuOperations data={data} qr={qrProps} onNavigate={navigate} />
+        </AnalyticsOverview>
+      </Suspense>}
+      {inProducts && <div hidden={Boolean(editor)}><ProductInventory key={`${section}:${availability}`} dishes={dishes} categories={categories}
+        mode={section === 'campaigns' ? 'campaigns' : 'products'} initialAvailability={availability} onCreate={createProduct}
+        query={query} onQueryChange={setQuery} view={view} onViewChange={setView} selectedId={selectedDish?.id} onSelect={selectDish}
+        onEdit={openEditor} onDelete={(dish) => confirmDelete('dish', dish)} onToggle={toggleDish} onBulkAvailability={bulkAvailability} onQuickPrice={quickPrice} /></div>}
+      {inProducts && editor && <Suspense fallback={<SectionLoading />}>
+        <ProductForm dish={editor.item} categories={categories} products={dishes} menuData={data} initialType={editor.initialType} initialFocus={editor.initialFocus} onCancel={closeEditor} onSave={saveItem} />
+      </Suspense>}
+      {section === 'categories' && (editor ? <CategoryForm category={editor.item} categories={categories} onCancel={closeEditor} onSave={saveItem} /> :
+        <AdminCategories categories={categories} dishes={dishes} onReorder={reorderCategory} onEdit={openEditor} onDelete={(category) => confirmDelete('category', category)} onCreate={() => openEditor()} />)}
+      {section === 'designs' && <Suspense fallback={<SectionLoading />}>
+        <GraphicGallery data={data} onOpenEditor={openGalleryEditor} onChoose={openGalleryEditor} onApply={applyGalleryTemplate} />
+      </Suspense>}
+      {section === 'brand' && <Suspense fallback={<SectionLoading />}><BrandIdentity data={data} save={save} /></Suspense>}
+      {section === 'restaurant' && <RestaurantForm restaurant={restaurant} onSave={(next) => save((current) => ({ ...current, restaurant: next }), 'Datos del restaurante guardados.')} />}
+      {section === 'qr' && <AdminDigitalMenu data={data} qr={qrProps} onNavigate={navigate} />}
+      {section === 'settings' && <AdminPreferences view={view} setView={setView} sidebarCollapsed={sidebarCollapsed} setSidebarCollapsed={setSidebarCollapsed}
+        contextCollapsed={contextCollapsed} setContextCollapsed={setContextCollapsed} />}
+      </div>
+      {hasContext && <AdminContextPanel key={section} title="Detalle del producto"
+        collapsed={contextCollapsed} onCollapse={() => setContextCollapsed(!contextCollapsed)} mobileOpen={contextOpen} onMobileClose={closeContext}>
+        <ProductInspector key={selectedDish?.id} dish={selectedDish} dishes={dishes} categories={categories} onEdit={openEditor} onToggle={toggleDish} onQuickPrice={quickPrice} />
+      </AdminContextPanel>}
     </div>
-  );
+    {deleteTarget && <DeleteDialog target={deleteTarget} count={deleteCount} onCancel={cancelDelete} onConfirm={deleteItem} />}
+  </AdminShell>
 }

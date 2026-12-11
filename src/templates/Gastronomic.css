@@ -1,11 +1,13 @@
+/* The original public menu is the Gastronómico Editorial template. */
 .public-menu {
   --menu-bg: #f9f3e7;
   --menu-hero-bg: #f1e5cf;
-  --menu-ink: #2a3324;
+  --menu-ink: var(--theme-secondary);
   --menu-muted: #62594b;
   --menu-line: #ddd2bd;
   --menu-card: #fffaf1;
-  --menu-display: "Fraunces Variable", Fraunces, Georgia, serif;
+  --menu-display: var(--theme-font);
+  --menu-brand: var(--theme-primary-raw);
   min-height: 100svh;
   background: var(--menu-bg);
   color: var(--menu-ink);
@@ -13,7 +15,7 @@
 }
 
 .public-menu ::selection {
-  color: #fff;
+  color: var(--theme-on-primary);
   background: var(--menu-accent);
 }
 
@@ -45,7 +47,7 @@
   align-items: center;
   gap: 11px;
   font-family: var(--menu-display);
-  font-size: 1.375rem;
+  font-size: calc(1.375rem * var(--theme-scale));
   font-weight: 650;
   letter-spacing: -.025em;
   line-height: 1.15;
@@ -60,14 +62,16 @@
   place-items: center;
   border-radius: 50%;
   background: var(--menu-accent);
-  color: #fff7ea;
+  color: var(--theme-on-primary);
   overflow: hidden;
 }
 
 .public-mark img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  padding: 3px;
+  background: var(--menu-card);
+  object-fit: contain;
 }
 
 .public-location {
@@ -106,7 +110,7 @@
 
 .public-hero h1 {
   margin: 0;
-  font: 620 clamp(3.05rem, 5.45vw, 5.3rem) / .99 var(--menu-display);
+  font: 620 calc(clamp(3.05rem, 5.45vw, 5.3rem) * var(--theme-scale)) / .99 var(--menu-display);
   letter-spacing: -.04em;
 }
 
@@ -121,7 +125,7 @@
   margin: 19px 0 24px;
   color: var(--menu-muted);
   line-height: 1.46;
-  font-size: clamp(.95rem, 1.7vw, 1.125rem);
+  font-size: calc(clamp(.95rem, 1.7vw, 1.125rem) * var(--theme-scale));
 }
 
 .public-hero__link {
@@ -132,7 +136,7 @@
   padding: 0 16px;
   border-radius: 10px;
   background: var(--menu-accent);
-  color: #fffaf2;
+  color: var(--theme-on-primary);
   font-size: .875rem;
   font-weight: 700;
   text-decoration: none;
@@ -140,7 +144,7 @@
 }
 
 .public-hero__link:hover {
-  background: color-mix(in srgb, var(--menu-accent) 86%, #23180f);
+  background: color-mix(in srgb, var(--menu-accent) 92%, var(--theme-on-primary));
 }
 
 .public-hero__image {
@@ -180,7 +184,7 @@
   border-radius: 999px;
   color: var(--menu-muted);
   background: transparent;
-  font-size: .91rem;
+  font-size: calc(.91rem * var(--theme-scale));
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
@@ -198,7 +202,7 @@
 
 .public-categories__nav button[aria-pressed="true"] {
   background: var(--menu-accent);
-  color: #fffaf0;
+  color: var(--theme-on-primary);
 }
 
 .public-menu__sections {
@@ -227,7 +231,7 @@
   margin: 0;
   max-width: 90%;
   flex: 0 1 auto;
-  font: 600 clamp(1.8rem, 3vw, 2.5rem) / 1.12 var(--menu-display);
+  font: 600 calc(clamp(1.8rem, 3vw, 2.5rem) * var(--theme-scale)) / 1.12 var(--menu-display);
   letter-spacing: -.035em;
   overflow-wrap: anywhere;
 }
@@ -256,24 +260,6 @@
   background: #fffdf8;
 }
 
-.menu-photo {
-  position: relative;
-  display: grid;
-  place-content: center;
-  border-radius: 13px 0 0 13px;
-  overflow: hidden;
-  background: #e9dcc6;
-  color: #6a5946;
-}
-
-.menu-photo img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
 .menu-dish__body {
   display: flex;
   flex-direction: column;
@@ -294,7 +280,7 @@
   border: 0;
   color: inherit;
   background: transparent;
-  font: 620 clamp(1.1rem, 2vw, 1.45rem) / 1.1 var(--menu-display);
+  font: 620 calc(clamp(1.1rem, 2vw, 1.45rem) * var(--theme-scale)) / 1.1 var(--menu-display);
   letter-spacing: -.025em;
   text-align: left;
   overflow-wrap: anywhere;
@@ -339,39 +325,13 @@
 .menu-dish__body p {
   margin: 7px 0 12px;
   color: var(--menu-muted);
-  font-size: .91rem;
+  font-size: calc(.91rem * var(--theme-scale));
   line-height: 1.46;
   overflow-wrap: anywhere;
 }
 
-.menu-dish__meta,
-.menu-detail__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-}
-
 .menu-dish h3 + .menu-dish__meta {
   margin-top: 10px;
-}
-
-.menu-price {
-  color: var(--menu-accent);
-  font-size: 1.075rem;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.menu-sold-out {
-  padding: 3px 8px;
-  border-radius: 999px;
-  color: #654436;
-  background: #eddfd2;
-  font-size: .72rem;
-  font-weight: 750;
-  white-space: nowrap;
 }
 
 .menu-empty {
@@ -411,149 +371,6 @@
   font-size: .84rem;
 }
 
-.menu-detail {
-  position: fixed;
-  inset: 0;
-  width: min(510px, calc(100vw - 28px));
-  max-width: none;
-  max-height: min(700px, calc(100dvh - 30px));
-  margin: auto;
-  padding: 0;
-  border: 0;
-  border-radius: 16px;
-  overflow: auto;
-  color: var(--menu-ink);
-  background: var(--menu-card);
-  box-shadow: 0 18px 54px #23170e41;
-}
-
-.menu-detail[open] {
-  animation: menu-detail-enter 200ms cubic-bezier(.16, 1, .3, 1) both;
-}
-
-.menu-detail::backdrop {
-  background: #211b14a8;
-}
-
-.menu-detail__inner {
-  position: relative;
-}
-
-.menu-detail__close {
-  position: absolute;
-  z-index: 2;
-  top: 12px;
-  right: 12px;
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 1px solid var(--menu-line);
-  border-radius: 50%;
-  color: var(--menu-ink);
-  background: var(--menu-card);
-  cursor: pointer;
-}
-
-.menu-detail__close:hover {
-  background: var(--menu-hero-bg);
-}
-
-.menu-photo--detail {
-  height: clamp(155px, 34vh, 250px);
-  border-radius: 0;
-}
-
-.menu-detail__copy {
-  padding: 25px;
-}
-
-.menu-detail__inner:not(:has(.menu-photo)) .menu-detail__copy {
-  padding-top: 61px;
-}
-
-.menu-detail h2 {
-  margin: 0;
-  font: 620 clamp(1.7rem, 6vw, 2.4rem) / 1.09 var(--menu-display);
-  letter-spacing: -.035em;
-  overflow-wrap: anywhere;
-}
-
-.menu-detail__category {
-  margin: 7px 0 0;
-  color: var(--menu-muted);
-  font-size: .86rem;
-  font-weight: 700;
-}
-
-.menu-detail__description {
-  margin: 14px 0 0;
-  color: var(--menu-muted);
-  line-height: 1.48;
-  overflow-wrap: anywhere;
-}
-
-.menu-detail__meta {
-  margin-top: 13px;
-}
-
-.menu-video-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  min-height: 44px;
-  margin-top: 17px;
-  padding: 0 13px;
-  border: 1px solid var(--menu-line);
-  border-radius: 8px;
-  color: var(--menu-accent);
-  background: transparent;
-  font-weight: 700;
-  font-size: .91rem;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.menu-video-action:hover {
-  background: var(--menu-hero-bg);
-}
-
-.menu-video {
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  margin-top: 17px;
-  border: 0;
-  border-radius: 8px;
-  background: #181510;
-}
-
-.menu-video-feedback {
-  margin-block: 16px 0;
-  color: var(--menu-muted);
-  font-size: .89rem;
-}
-
-.menu-video-source {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 44px;
-  margin-top: 5px;
-  color: var(--menu-accent);
-  font-size: .85rem;
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-@keyframes menu-detail-enter {
-  from { opacity: .8; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
 @media (max-width: 860px) {
   .public-shell {
     width: calc(100% - 48px);
@@ -587,7 +404,7 @@
 
   .public-restaurant {
     gap: 7px;
-    font-size: 1.12rem;
+    font-size: calc(1.12rem * var(--theme-scale));
   }
 
   .public-location {
@@ -616,7 +433,7 @@
   }
 
   .public-hero h1 {
-    font-size: clamp(2rem, 9vw, 3.45rem);
+    font-size: calc(clamp(2rem, 9vw, 3.45rem) * var(--theme-scale));
   }
 
   .public-hero h1 em {
@@ -627,7 +444,7 @@
   .public-hero p {
     max-width: none;
     margin-block: 7px 0;
-    font-size: .84rem;
+    font-size: calc(.84rem * var(--theme-scale));
   }
 
   .public-hero__link {
@@ -642,7 +459,7 @@
   .public-categories__nav button {
     min-height: 44px;
     padding-inline: 9px;
-    font-size: .74rem;
+    font-size: calc(.74rem * var(--theme-scale));
   }
 
   .public-menu__sections {
@@ -674,7 +491,7 @@
 
   .menu-dish__body p {
     margin-block: 5px 8px;
-    font-size: .83rem;
+    font-size: calc(.83rem * var(--theme-scale));
   }
 
   .menu-dish__arrow {
@@ -689,10 +506,6 @@
     height: 14px;
   }
 
-  .menu-price {
-    font-size: .99rem;
-  }
-
   .public-footer__inner {
     min-height: 65px;
     flex-wrap: wrap;
@@ -702,9 +515,6 @@
     padding-block: 13px;
   }
 
-  .menu-detail__copy {
-    padding: 21px;
-  }
 }
 
 @media (max-width: 400px) {
@@ -713,9 +523,15 @@
   }
 }
 
+.menu-dish:not(:has(.menu-photo)) {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .public-menu *, .public-menu *::before, .public-menu *::after {
     animation-duration: .01ms !important;
     transition-duration: .01ms !important;
   }
 }
+

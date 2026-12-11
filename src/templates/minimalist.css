@@ -1,0 +1,268 @@
+.minimalist {
+  --minimal-line: #dbe1d9;
+  --minimal-ink: #182821;
+  min-height: 100%;
+  color: var(--minimal-ink);
+  background: #f8f9f6;
+  font-family: var(--font-sans);
+}
+
+.minimalist__shell {
+  width: min(100% - 48px, 1056px);
+  margin-inline: auto;
+}
+
+.minimalist__mast {
+  padding-block: 65px 34px;
+  border-bottom: 1px solid var(--minimal-line);
+}
+
+.minimalist__identity {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.minimalist__logo {
+  display: grid;
+  width: 60px;
+  height: 60px;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--minimal-line);
+  border-radius: 12px;
+  color: var(--theme-primary);
+}
+
+.minimalist__logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.minimalist__identity h1 {
+  margin: 0;
+  color: var(--theme-primary);
+  font-family: var(--theme-font, var(--font-sans));
+  font-size: calc(4rem * var(--theme-scale));
+  font-weight: 600;
+  line-height: 1.04;
+  letter-spacing: -0.036em;
+  overflow-wrap: anywhere;
+}
+
+.minimalist__identity p {
+  margin: 9px 0 0;
+  color: var(--theme-secondary);
+  font-size: calc(0.94rem * var(--theme-scale));
+}
+
+.minimalist__cover {
+  display: block;
+  width: 100%;
+  height: clamp(124px, 18vw, 210px);
+  margin-top: 26px;
+  overflow: hidden;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.minimalist__index {
+  display: grid;
+  grid-template-columns: minmax(130px, 170px) minmax(0, 1fr);
+  gap: 46px;
+  min-height: 360px;
+  padding-block: 32px 24px;
+}
+
+.minimalist__index:not(:has(nav)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.minimalist__nav {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  align-items: stretch;
+  position: sticky;
+  top: 12px;
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  border-right: 1px solid var(--minimal-line);
+}
+
+.minimalist__nav button {
+  min-height: 44px;
+  padding: 10px 15px 10px 2px;
+  text-align: left;
+  color: var(--theme-secondary);
+  font-size: calc(0.88rem * var(--theme-scale));
+  font-weight: 570;
+  overflow-wrap: anywhere;
+}
+
+.minimalist__nav button:is([aria-pressed='true'], :hover) {
+  color: var(--theme-primary);
+  font-weight: 720;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.minimalist__select { display: none; }
+
+.minimalist__sections {
+  min-width: 0;
+}
+
+.minimalist__section + .minimalist__section {
+  margin-top: 40px;
+}
+
+.minimalist__section h2 {
+  margin: 0 0 14px;
+  color: var(--theme-primary);
+  font-family: var(--theme-font, var(--font-sans));
+  font-size: calc(1.75rem * var(--theme-scale));
+  font-weight: 650;
+  line-height: 1.12;
+  letter-spacing: -0.024em;
+  overflow-wrap: anywhere;
+}
+
+.minimalist__lines {
+  border-top: 1px solid var(--minimal-line);
+}
+
+.minimalist__item {
+  position: relative;
+  display: flex;
+  align-items: start;
+  gap: 14px;
+  min-width: 0;
+  padding-block: 15px;
+  border-bottom: 1px solid var(--minimal-line);
+}
+
+.minimalist__photo {
+  width: 58px;
+  height: 58px;
+  align-self: center;
+  flex: none;
+  overflow: hidden;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.minimalist__item-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.minimalist__item h3 {
+  margin: 0;
+  font-family: var(--theme-font, var(--font-sans));
+  font-size: calc(1rem * var(--theme-scale));
+  font-weight: 690;
+  line-height: 1.26;
+  letter-spacing: -0.015em;
+}
+
+.minimalist__item h3 button {
+  margin: -7px 0 -5px;
+  padding-block: 7px 5px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.minimalist__item h3 button::after { position: absolute; inset: 0; content: ''; }
+
+.minimalist__item h3 button:hover {
+  color: var(--theme-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.minimalist__item h3 svg {
+  display: inline;
+  margin-left: 4px;
+  vertical-align: -2px;
+  color: var(--theme-primary);
+}
+
+.minimalist__item p,
+.minimalist__empty {
+  max-width: 64ch;
+  margin: 5px 0 0;
+  color: var(--theme-secondary);
+  font-size: calc(0.875rem * var(--theme-scale));
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.minimalist__amount {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  color: var(--theme-primary);
+  font-size: calc(0.94rem * var(--theme-scale));
+  font-weight: 720;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.minimalist__sold {
+  color: #874124;
+  font-size: calc(0.75rem * var(--theme-scale));
+  font-weight: 670;
+}
+
+.minimalist__footer {
+  padding-block: 20px 30px;
+  border-top: 1px solid var(--minimal-line);
+  color: var(--theme-secondary);
+  font-size: calc(0.82rem * var(--theme-scale));
+}
+
+@media (max-width: 640px) {
+  .minimalist__shell { width: calc(100% - 32px); }
+  .minimalist__mast { padding-block: 29px 22px; }
+  .minimalist__identity { gap: 12px; }
+  .minimalist__logo { width: 43px; height: 43px; }
+  .minimalist__logo svg { width: 26px; height: 26px; }
+  .minimalist__identity h1 { font-size: calc(2.1rem * var(--theme-scale)); }
+  .minimalist__identity p { margin-top: 3px; }
+  .minimalist__cover { margin-top: 16px; }
+  .minimalist__index { grid-template-columns: minmax(0, 1fr); gap: 18px; padding-block: 13px 24px; }
+  .minimalist__nav { display: none; }
+  .minimalist__select {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--theme-secondary);
+    font-size: calc(0.87rem * var(--theme-scale));
+    font-weight: 620;
+  }
+  .minimalist__select-control { position: relative; flex: 1; min-width: 0; }
+  .minimalist__select select {
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 32px 8px 11px;
+    appearance: none;
+    border: 1px solid var(--minimal-line);
+    border-radius: 8px;
+    color: var(--theme-primary);
+    background: #fff;
+    font-size: calc(1rem * var(--theme-scale));
+    font-weight: 650;
+    text-overflow: ellipsis;
+  }
+  .minimalist__select svg { position: absolute; right: 10px; top: calc(50% - 8px); pointer-events: none; }
+  .minimalist__section + .minimalist__section { margin-top: 29px; }
+  .minimalist__section h2 { font-size: calc(1.42rem * var(--theme-scale)); }
+  .minimalist__item { gap: 8px; }
+  .minimalist__photo { width: 44px; height: 44px; }
+  .minimalist__item-copy { padding-left: 1px; }
+  .minimalist__amount { font-size: calc(0.88rem * var(--theme-scale)); }
+}

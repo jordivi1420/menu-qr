@@ -1,0 +1,256 @@
+.rustic-menu {
+  --rustic-line: #cbb698;
+  --rustic-ink: #36271b;
+  min-height: 100%;
+  color: var(--rustic-ink);
+  background: #f4e8d5;
+  font-family: var(--font-sans);
+}
+
+.rustic-menu__shell {
+  width: min(100% - 56px, 900px);
+  margin-inline: auto;
+}
+
+.rustic-menu__mast {
+  border-bottom: 1px solid var(--rustic-line);
+  background: #eadac2;
+}
+
+.rustic-menu__mast-inner {
+  display: grid;
+  justify-items: center;
+  padding-block: 34px 29px;
+  text-align: center;
+}
+
+.rustic-menu__logo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  overflow: hidden;
+  border: 1px solid var(--theme-primary);
+  border-radius: 50%;
+  color: var(--theme-primary);
+}
+
+.rustic-menu__logo img { width: 100%; height: 100%; object-fit: contain; }
+
+.rustic-menu__mast h1 {
+  max-width: 22ch;
+  margin: 8px 0 0;
+  color: var(--theme-primary);
+  font-family: var(--theme-font, var(--font-display));
+  font-size: calc(clamp(2.7rem, 6vw, 4.7rem) * var(--theme-scale));
+  font-weight: 630;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+.rustic-menu__mast p {
+  margin: 9px 0 0;
+  color: #483a29;
+  font-size: calc(0.96rem * var(--theme-scale));
+}
+
+.rustic-menu__nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 19px;
+  padding-block: 9px;
+}
+
+.rustic-menu__nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding-inline: 3px;
+  color: var(--theme-secondary);
+  font-size: calc(0.91rem * var(--theme-scale));
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--theme-secondary) 50%, #f4e8d5);
+  text-underline-offset: 4px;
+  overflow-wrap: anywhere;
+}
+
+.rustic-menu__nav a:hover {
+  color: var(--theme-primary);
+  text-decoration-color: currentColor;
+}
+
+.rustic-menu__nav a svg { flex: none; }
+
+.rustic-menu__cover {
+  display: block;
+  width: 100%;
+  height: clamp(108px, 21vw, 234px);
+  overflow: hidden;
+  border-radius: 3px;
+  object-fit: cover;
+  object-position: center 55%;
+}
+
+.rustic-menu__chapters {
+  width: min(100%, 760px);
+  margin-inline: auto;
+  padding-block: 22px 37px;
+}
+
+.rustic-menu__chapter {
+  scroll-margin-top: 18px;
+}
+
+.rustic-menu__chapter + .rustic-menu__chapter { margin-top: 30px; }
+
+.rustic-menu__chapter h2 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin: 0 0 8px;
+  color: var(--theme-primary);
+  font-family: var(--theme-font, var(--font-display));
+  font-size: calc(2rem * var(--theme-scale));
+  font-weight: 640;
+  line-height: 1.1;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.rustic-menu__chapter h2::before,
+.rustic-menu__chapter h2::after {
+  content: '';
+  flex: 1;
+  min-width: 10px;
+  border-top: 1px solid var(--rustic-line);
+}
+
+.rustic-menu__entries {
+  padding-inline: 16px;
+  border-radius: 12px;
+  background: #f9efdf;
+}
+
+.rustic-menu__entry {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding-block: 15px;
+}
+
+.rustic-menu__entry + .rustic-menu__entry { border-top: 1px dashed var(--rustic-line); }
+
+.rustic-menu__copy { min-width: 0; flex: 1; }
+
+.rustic-menu__dish-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.rustic-menu__entry h3 {
+  min-width: 0;
+  margin: 0;
+  font-family: var(--theme-font, var(--font-display));
+  font-size: calc(1.22rem * var(--theme-scale));
+  font-weight: 650;
+  line-height: 1.16;
+  letter-spacing: -0.018em;
+}
+
+.rustic-menu__entry h3 button {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  margin: -7px 0 -4px;
+  padding-block: 7px 4px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.rustic-menu__entry h3 button::after { position: absolute; inset: 0; content: ''; }
+
+.rustic-menu__entry h3 button:hover {
+  color: var(--theme-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.rustic-menu__entry h3 svg { position: relative; top: 1px; flex: none; color: var(--theme-primary); }
+
+.rustic-menu__price {
+  flex: none;
+  color: var(--theme-primary);
+  font-size: calc(0.97rem * var(--theme-scale));
+  font-weight: 790;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rustic-menu__entry p,
+.rustic-menu__empty {
+  max-width: 62ch;
+  margin: 5px 0 0;
+  color: var(--theme-secondary);
+  font-size: calc(0.88rem * var(--theme-scale));
+  line-height: 1.44;
+  overflow-wrap: anywhere;
+}
+
+.rustic-menu__empty { text-align: center; margin-inline: auto; }
+
+.rustic-menu__sold {
+  display: inline-block;
+  margin-top: 7px;
+  color: #7a391f;
+  font-size: calc(0.77rem * var(--theme-scale));
+  font-weight: 740;
+}
+
+.rustic-menu__photo {
+  width: 98px;
+  height: 62px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.rustic-menu__footer {
+  padding-block: 16px 27px;
+  border-top: 1px solid var(--rustic-line);
+  color: var(--theme-secondary);
+  font-size: calc(0.83rem * var(--theme-scale));
+  text-align: center;
+}
+
+@media (max-width: 580px) {
+  .rustic-menu__shell { width: calc(100% - 32px); }
+  .rustic-menu__mast-inner { padding-block: 19px 17px; }
+  .rustic-menu__logo { width: 41px; height: 41px; }
+  .rustic-menu__logo svg { width: 25px; height: 25px; }
+  .rustic-menu__mast h1 { font-size: calc(2.55rem * var(--theme-scale)); }
+  .rustic-menu__mast p { margin-top: 5px; }
+  .rustic-menu__nav { column-gap: 7px; padding-block: 2px; }
+  .rustic-menu__nav a { gap: 2px; padding-inline: 0; font-size: calc(0.77rem * var(--theme-scale)); }
+  .rustic-menu__nav a svg { width: 10px; height: 10px; }
+  .rustic-menu__chapters { padding-block: 16px 26px; }
+  .rustic-menu__chapter + .rustic-menu__chapter { margin-top: 24px; }
+  .rustic-menu__chapter h2 { font-size: calc(1.57rem * var(--theme-scale)); }
+  .rustic-menu__entries { padding-inline: 10px; }
+  .rustic-menu__entry { gap: 9px; padding-block: 12px; }
+  .rustic-menu__dish-heading { gap: 5px; }
+  .rustic-menu__entry h3 { font-size: calc(1.01rem * var(--theme-scale)); }
+  .rustic-menu__price { font-size: calc(0.87rem * var(--theme-scale)); }
+  .rustic-menu__photo { width: 59px; height: 53px; }
+}

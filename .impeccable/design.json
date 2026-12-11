@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-11T19:08:18Z",
+  "title": "Sistema de diseño de CartaViva",
+  "extensions": {
+    "colorMeta": {
+      "grafito-barra-lateral": { "displayName": "Azul grafito", "role": "Navegación administrativa" },
+      "turquesa-series": { "displayName": "Turquesa de CartaViva", "role": "Visitas y selección" },
+      "azul-series": { "displayName": "Azul de CartaViva", "role": "Consultas de productos" },
+      "turquesa-accion": { "displayName": "Turquesa para acciones", "role": "Botones primarios con texto blanco" }
+    },
+    "typographyMeta": {
+      "admin": { "displayName": "Inter Variable", "purpose": "Panel, controles y datos tabulares." }
+    },
+    "motion": [
+      { "name": "control", "value": "160ms ease-out", "purpose": "Cambios de estado breves." },
+      { "name": "rail", "value": "190ms cubic-bezier(.2,.65,.3,1)", "purpose": "Expansión y contracción de la barra lateral." }
+    ],
+    "breakpoints": [
+      { "name": "barra-lateral", "value": "901px" },
+      { "name": "graficos-en-dos-columnas", "value": "565px de contenido" },
+      { "name": "graficos-principales-en-tres-columnas", "value": "1080px de contenido" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Exportación de informe",
+      "kind": "button",
+      "description": "Descarga con el período seleccionado en el resumen.",
+      "html": "<button class=\"rp-button rp-primary\" type=\"button\">Exportar CSV</button>",
+      "css": ".rp-button { min-height: 42px; padding-inline: 13px; border: 0; border-radius: 8px; font: 600 13px 'Inter Variable', sans-serif; } .rp-primary { background: #0c7668; color: #fff; } .rp-primary:hover { background: #085c52; } .rp-primary:focus-visible { outline: 2px solid #0c7668; outline-offset: 3px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Consultar y administrar una carta publicada desde el mismo panel.",
+    "overview": "La navegación azul grafito enmarca un resumen de alta densidad con cuatro indicadores, una serie temporal y desgloses. Los datos conservan su alcance local y todas las tarjetas muestran estados vacíos antes de recibir actividad.",
+    "keyCharacteristics": ["Inter con cifras tabulares", "Bordes finos y superficies claras", "Paletas de administrador y carta independientes"],
+    "rules": [{ "name": "Series distinguibles", "body": "Identificar visitas con turquesa y consultas con azul; mantener una leyenda legible y ofrecer los datos tabulares.", "section": "colors" }],
+    "dos": ["Mantener visible el período del informe.", "Usar etiquetas y foco visible en la navegación contraída."],
+    "donts": ["Mostrar actividad ficticia en la aplicación.", "Aplicar el tema del administrador a la carta pública."]
+  }
+}

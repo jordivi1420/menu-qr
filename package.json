@@ -1,5 +1,5 @@
 {
-  "name": "sabor-guajiro-carta-qr",
+  "name": "cartaviva",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -12,12 +12,24 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "dependencies": {
+    "@fontsource-variable/caveat": "^5.3.1",
+    "@fontsource-variable/cinzel": "^5.3.1",
+    "@fontsource-variable/cormorant-garamond": "^5.3.1",
+    "@fontsource-variable/dancing-script": "^5.3.1",
     "@fontsource-variable/dm-sans": "^5.2.0",
     "@fontsource-variable/fraunces": "^5.2.0",
+    "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource-variable/orbitron": "^5.3.1",
+    "@fontsource-variable/oswald": "^5.3.1",
+    "@fontsource-variable/playfair-display": "^5.3.1",
+    "@fontsource-variable/space-grotesk": "^5.3.1",
+    "@fontsource-variable/teko": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
     "lucide-react": "^0.468.0",
     "qrcode": "^1.5.4",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "recharts": "^3.11.3"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.0",

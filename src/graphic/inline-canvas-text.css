@@ -1,0 +1,85 @@
+.gi-inline-text {
+  position: absolute;
+  z-index: 1;
+  inset: 0 auto auto 0;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  cursor: text;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.gi-inline-text[contenteditable='plaintext-only'] {
+  outline: 1px solid var(--admin-accent, #0f766e);
+  outline-offset: 2px;
+}
+.gi-inline-text::selection { background-color: #b1e2d8; color: #162c28; }
+.gi-inline-text:empty::before {
+  content: attr(data-placeholder);
+  color: #52665f;
+  -webkit-text-fill-color: #52665f;
+  text-shadow: none;
+  font-style: italic;
+}
+
+.gi-inline-scope {
+  position: fixed;
+  z-index: 300;
+  visibility: hidden;
+  display: grid;
+  gap: 8px;
+  width: min(380px, calc(100vw - 20px));
+  padding: 10px 12px 12px;
+  border: 1px solid #dfe6e4;
+  border-radius: 12px;
+  background: #fff;
+  color: #182421;
+  box-shadow: 0 8px 24px #17342b25;
+  font-family: 'Inter Variable', system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+  touch-action: manipulation;
+  user-select: text;
+}
+.gi-inline-scope__header,
+.gi-inline-scope__header > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gi-inline-scope__header { justify-content: space-between; }
+.gi-inline-scope__header > div > svg { flex: none; color: #126959; }
+.gi-inline-scope__header strong { font-size: 13px; font-weight: 720; }
+.gi-inline-scope p { margin: 0; color: #4d625b; }
+.gi-inline-scope p.gi-inline-scope__error { color: #9b303f; font-weight: 620; }
+.gi-inline-scope__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.gi-inline-scope button,
+.gi-inline-scope a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 5px 8px;
+  border: 1px solid #dce6e2;
+  border-radius: 7px;
+  background: #fff;
+  color: #1c3e34;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.22;
+  text-align: start;
+  text-decoration: none;
+}
+.gi-inline-scope .gi-inline-scope__primary { border-color: #126959; background: #126959; color: #fff; }
+.gi-inline-scope .gi-inline-scope__close { min-width: 32px; min-height: 32px; padding: 3px; margin: -4px -5px -4px 0; border-color: transparent; }
+.gi-inline-scope button:hover:not(:disabled), .gi-inline-scope a:hover { background: #e9f5f0; color: #123f33; }
+.gi-inline-scope .gi-inline-scope__primary:hover:not(:disabled) { background: #0d5145; color: #fff; }
+.gi-inline-scope button:disabled { opacity: .54; cursor: not-allowed; }
+.gi-inline-scope button:focus-visible, .gi-inline-scope a:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
+
+@media (pointer: coarse) {
+  .gi-inline-scope button, .gi-inline-scope a { min-height: 40px; }
+  .gi-inline-scope .gi-inline-scope__close { min-width: 40px; }
+}

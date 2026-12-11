@@ -1,0 +1,28 @@
+.theme-menu {
+  --menu-accent: var(--theme-primary);
+  --menu-display: var(--theme-font);
+  --menu-ink: var(--theme-ink);
+  --menu-muted: color-mix(in srgb, var(--theme-ink) 78%, var(--theme-background));
+  --menu-card: color-mix(in srgb, var(--theme-background) 93%, var(--theme-ink));
+  --menu-line: color-mix(in srgb, var(--theme-background) 76%, var(--theme-ink));
+  --menu-hero-bg: color-mix(in srgb, var(--theme-background) 85%, var(--theme-ink));
+  min-height: 100svh;
+  color: var(--theme-ink);
+  background: var(--theme-background);
+  caret-color: var(--theme-primary);
+}
+
+.theme-menu[data-template='gastronomic'] {
+  --menu-card: #fffaf1;
+  --menu-muted: #62594b;
+  --menu-line: #ddd2bd;
+  --menu-hero-bg: #f1e5cf;
+}
+
+.theme-menu :focus-visible { outline-color: var(--theme-primary); }
+.theme-menu ::selection { color: var(--theme-on-primary); background: var(--theme-primary); }
+
+.theme-menu:has(.menu-detail[open]),
+.theme-menu[data-menu-detail-open] { overflow-anchor: none; }
+.theme-menu[data-menu-detail-open] .menu-interaction-hint { visibility: hidden; }
+.theme-menu [data-menu-index][hidden] { display: none !important; }

@@ -1,0 +1,57 @@
+@import '@fontsource-variable/inter';
+
+:where(.admin-panel, .graphic-editor:not(.admin-panel-workspace *), .design-editor:not(.admin-panel-workspace *)) {
+  --admin-font: 'Inter Variable', 'DM Sans Variable', system-ui, sans-serif;
+  --admin-sidebar: #283847;
+  --admin-rail-ink: #eef5f9;
+  --admin-rail-muted: #b8c8d6;
+  --admin-rail-line: #435766;
+  --admin-rail-hover: #334858;
+  --admin-rail-active: #174d4b;
+  --admin-rail-active-ink: #83ead7;
+  --admin-bg: #f0f2f5;
+  --admin-surface: #ffffff;
+  --admin-ink: #202830;
+  --admin-muted: #687580;
+  --admin-muted-on-bg: #5e6b77;
+  --admin-line: #e2e6ea;
+  --admin-line-strong: #c9d2da;
+  --admin-brand: #16ad91;
+  --admin-secondary: #4285b4;
+  --admin-accent: #0c7668;
+  --admin-accent-strong: #085c52;
+  --admin-accent-soft: #def3ee;
+  --admin-action: #0c7668;
+  --admin-action-hover: #085c52;
+  --admin-hover: #edf2f5;
+  --admin-success: #0b6659;
+  --admin-success-soft: #e2f3ef;
+  --admin-danger: #9b303f;
+  --admin-danger-soft: #fff0f2;
+  --admin-danger-action: #9b303f;
+  --admin-radius: 12px;
+  --admin-control-radius: 8px;
+  --admin-shadow: 0 8px 24px #2028301a;
+  --admin-motion: 160ms ease-out;
+}
+
+.admin-panel[data-theme='dark'] {
+  --admin-bg: #15212c;
+  --admin-surface: #202e3a;
+  --admin-ink: #edf3f8;
+  --admin-muted: #aebdca;
+  --admin-muted-on-bg: #aebdca;
+  --admin-line: #364858;
+  --admin-line-strong: #4d6375;
+  --admin-accent: #60d8c3;
+  --admin-accent-strong: #89e6d6;
+  --admin-accent-soft: #21433f;
+  --admin-action: #0c7668;
+  --admin-action-hover: #0b665a;
+  --admin-hover: #283b4a;
+  --admin-success: #85e1d2;
+  --admin-success-soft: #23463f;
+  --admin-danger: #ffabb6;
+  --admin-danger-soft: #4d2f38;
+  --admin-shadow: 0 9px 28px #0a131b75;
+}

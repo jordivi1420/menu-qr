@@ -1,0 +1,35 @@
+.menu-preview-host {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  justify-items: center;
+}
+
+.menu-preview-frame {
+  position: relative;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 8px;
+  outline: 1px solid #c8c9bb;
+  background: #faf8f3;
+}
+
+.menu-preview-frame iframe {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: block;
+  max-width: none;
+  border: 0;
+  transform-origin: top left;
+}
+
+.menu-preview-placeholder {
+  display: grid;
+  min-height: 100svh;
+  place-items: center;
+  background: #f5f3ec;
+  color: #464d3d;
+  padding: 1rem;
+}
+
+.menu-preview-placeholder a { text-decoration: underline; text-underline-offset: .25em; }

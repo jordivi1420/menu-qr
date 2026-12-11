@@ -1,0 +1,27 @@
+.design-canvas {
+  min-width: 0;
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #b7b7a9 transparent;
+}
+
+.design-canvas__track { display: grid; justify-items: center; }
+
+.design-canvas__frame {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+  outline: 1px solid #c9c8bd;
+  outline-offset: -1px;
+  background: #faf8f3;
+}
+
+.design-canvas__frame iframe {
+  position: absolute;
+  inset: 0 auto auto 0;
+  max-width: none;
+  border: 0;
+  transform-origin: top left;
+}
