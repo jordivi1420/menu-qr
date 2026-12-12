@@ -516,7 +516,7 @@ export default function DesignEditor({ data, updateData }) {
       <div className="de-top-actions">
         <button className="de-button de-button-secondary de-save" type="button" aria-label="Guardar borrador" title="Guardar borrador" onClick={() => editor.saveDraft()}><Save size={17} aria-hidden="true" /><span>Guardar borrador</span></button>
         <button type="button" className="de-button de-button-secondary de-preview-button" aria-pressed={preview} onClick={() => setPreviewMode(!preview)}><Eye size={18} aria-hidden="true" />{preview ? 'Volver a editar' : 'Vista previa'}</button>
-        <button type="button" className="de-button de-button-primary de-publish" aria-label="Publicar cambios" onClick={() => ask('publish')}><Send size={17} aria-hidden="true" /><span>Publicar<span className="de-publish-suffix"> cambios</span></span></button>
+        {editor.canPublish && <button type="button" className="de-button de-button-primary de-publish" aria-label="Publicar cambios" onClick={() => ask('publish')}><Send size={17} aria-hidden="true" /><span>Publicar<span className="de-publish-suffix"> cambios</span></span></button>}
         <details className="de-more" ref={more}>
           <summary className="de-icon-button" title="Más acciones" aria-label="Más acciones"><Ellipsis size={20} aria-hidden="true" /></summary>
           <div className="de-more-menu">

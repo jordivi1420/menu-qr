@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowLeft, ExternalLink, Play, X } from 'lucide-react'
+import { ArrowLeft, ExternalLink, Play, ShoppingBag, X } from 'lucide-react'
 import { productEventDetails, useAnalytics, useVideoAnalytics } from '../analytics/PublicMenuAnalytics.jsx'
 import { formatPrice, videoSource } from '../menu-data.js'
+import { useOrderCart } from '../orders/cart-context.js'
 import { getProductPricing, getValidVariants, getVariantPricing, PRODUCT_TYPES, variantLabel } from '../product-model.js'
 import { menuScroller, scrollWithinMenu } from '../usePublicDishNavigation.js'
 import {
@@ -150,7 +151,53 @@ function MobileDetailTotal({ price, reference }) {
   </div>
 }
 
+function DishOrderActions({ cart, dish, variant, combo, modifierChoices, available, breakdown }) {
+  const statusId = useId()
+  const [feedback, setFeedback] = useState(null)
+  const groups = (dish.modifierGroups || []).map(group => ({ group, options: selectedModifierOptions([group], modifierChoices) }))
+  const required = groups.find(({ group, options }) => options.length < group.min)?.group
+  const modifiers = groups.filter(({ options }) => options.length).map(({ group, options }) => ({
+    groupId: group.id, optionIds: options.map(({ id }) => id),
+  }))
+  const comboChoices = combo.flatMap(({ id, selected }) => selected ? [{ itemId: id, optionId: selected.id }] : [])
+  const selection = JSON.stringify([variant?.id, modifiers, comboChoices, breakdown.total])
+  const requiredMessage = required && (required.options.filter(({ available }) => available !== false).length < required.min
+    ? `Faltan opciones disponibles en ${required.name}.`
+    : `Elige ${required.min === required.max ? '' : 'al menos '}${required.min} ${required.min === 1 ? 'opción' : 'opciones'} en ${required.name}.`)
+  const message = !breakdown.available ? 'Este producto no tiene un precio disponible.'
+    : !available ? 'Esta selección está agotada.'
+      : requiredMessage || (feedback?.selection === selection ? feedback.message : '')
+
+  function addToCart() {
+    const details = [
+      variant && variantLabel(dish, variant),
+      ...combo.map(({ quantity, selected }) => selected?.reference && `${quantity} × ${selected.reference.name}`),
+      ...groups.flatMap(({ options }) => options.map(({ name }) => name)),
+    ].filter(Boolean)
+    const added = cart.add({
+      productId: dish.id, ...(variant && { variantId: variant.id }), quantity: 1, modifiers, comboChoices,
+      name: dish.name, unitPrice: breakdown.total, details,
+    })
+    setFeedback({ selection, message: added ? 'Agregado al carrito.' : 'Alcanzaste el límite del carrito para este pedido.' })
+  }
+
+  return <div className="menu-detail__order">
+    <div className="menu-detail__order-actions">
+      <button type="button" className="menu-detail__add" disabled={!available || !breakdown.available || Boolean(required)}
+        aria-describedby={statusId} onClick={addToCart}>
+        <span><ShoppingBag size={18} aria-hidden="true" /> Agregar al carrito</span>
+        {breakdown.available && <strong>{breakdown.totalLabel}</strong>}
+      </button>
+      {cart.quantity > 0 && <button type="button" className="menu-detail__view-cart" onClick={cart.openCheckout}>
+        Ver carrito <span>({cart.quantity})</span>
+      </button>}
+    </div>
+    <p className="menu-detail__order-status" id={statusId} role="status">{message}</p>
+  </div>
+}
+
 function DishDetailContent({ dish, category, settings, close, dialog, titleId, products = [], date, backLabel = 'Volver a la carta' }) {
+  const cart = useOrderCart()
   const track = useAnalytics()
   const recorded = useRef(false)
   const videoAnalytics = useVideoAnalytics(productEventDetails(dish, category))
@@ -262,6 +309,8 @@ function DishDetailContent({ dish, category, settings, close, dialog, titleId, p
   const modifiers = <ModifierOptions groups={dish.modifierGroups} selections={modifierChoices} onChange={setModifierChoices}
     basePrice={pricing.priceAvailable ? selected.price : undefined} inline={!dialog} photos={settings.showPhotos}
     showTotal={Boolean(dialog)} />
+  const order = cart && <DishOrderActions cart={cart} dish={dish} variant={variant} combo={combo} modifierChoices={modifierChoices}
+    available={available} breakdown={breakdown} />
 
   if (!dialog) return (
     <>
@@ -289,9 +338,10 @@ function DishDetailContent({ dish, category, settings, close, dialog, titleId, p
           {selections}
           {modifiers}
           <DishPricing breakdown={breakdown} totalRef={totalRef} />
+          {order}
         </div>
       </div>
-      {breakdown.available && <MobileDetailTotal price={breakdown.totalLabel} reference={totalRef} />}
+      {!cart && breakdown.available && <MobileDetailTotal price={breakdown.totalLabel} reference={totalRef} />}
     </>
   )
 
@@ -319,12 +369,13 @@ function DishDetailContent({ dish, category, settings, close, dialog, titleId, p
             {selections}
           </div>
         )}
-        {hasInfo && <div className="menu-detail__info">
+        {(hasInfo || order) && <div className="menu-detail__info">
           {copy}
           {components}
           {promotion}
           {modifiers}
           {video}
+          {order}
         </div>}
       </div>
     </>

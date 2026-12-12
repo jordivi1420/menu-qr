@@ -4,3 +4,11 @@ dist/
 .verify/
 .impeccable/config.local.json
 *.local
+.env
+.env.*
+!.env.example
+.firebase/
+firebase-debug*.log
+firestore-debug*.log
+storage-debug*.log
+ui-debug*.log

@@ -22,9 +22,12 @@ const DesignEditor = lazy(() => import('./design/DesignEditor.jsx'))
 const GraphicEditor = lazy(() => import('./graphic/GraphicEditor.jsx'))
 const AdminEditorShell = lazy(() => import('./admin/AdminEditorShell.jsx'))
 const RestaurantPanel = lazy(() => import('./RestaurantPanel.jsx'))
+const SaasApp = lazy(() => import('./saas/SaasApp.jsx'))
 const BLOCK_EDITOR_PATH = `${DESIGN_EDITOR_PATH}/bloques`
 
 const route = window.location.pathname.replace(/\/+$/, '')
+const cloudMode = import.meta.env.MODE === 'saas' || import.meta.env.VITE_FIREBASE_EMULATORS === 'true'
+  || Boolean(import.meta.env.VITE_FIREBASE_PROJECT_ID)
 if (!route) window.history.replaceState(null, '', '/panel')
 
 function App() {
@@ -98,5 +101,7 @@ function App() {
 createRoot(document.getElementById('root')).render(
   <StrictMode>{route === PREVIEW_PATH
     ? <Suspense fallback={<MenuLoading label="Cargando vista previa" />}><MenuPreviewPage /></Suspense>
-    : <App />}<ToastViewport /></StrictMode>,
+    : cloudMode || ['/admin', '/acceso', '/solicitar-acceso'].includes(route)
+      ? <Suspense fallback={<PanelLoading />}><SaasApp route={route} /></Suspense>
+      : <App />}<ToastViewport /></StrictMode>,
 )

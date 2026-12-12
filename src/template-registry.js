@@ -84,7 +84,7 @@ function isHex(value) {
 }
 
 function imageOrDefault(value) {
-  return typeof value === 'string' && /^(data:image\/(webp|png|jpeg|gif|avif|bmp);base64,|\/images\/)/.test(value)
+  return typeof value === 'string' && /^(data:image\/(webp|png|jpeg|gif|avif|bmp);base64,|\/images\/|blob:https?:\/\/)/.test(value)
     ? value
     : null
 }

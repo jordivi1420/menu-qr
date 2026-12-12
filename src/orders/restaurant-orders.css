@@ -1,0 +1,67 @@
+.restaurant-orders { display: grid; gap: 12px; min-width: 0; }
+.restaurant-orders-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.restaurant-orders-tabs { display: inline-flex; max-width: 100%; gap: 4px; padding: 3px; border: 1px solid var(--admin-line); border-radius: var(--admin-control-radius); background: var(--admin-surface); }
+.restaurant-orders-tabs .rp-button { min-height: 37px; color: var(--admin-muted); }
+.restaurant-orders-tabs .rp-button[aria-pressed='true'] { background: var(--admin-accent-soft); color: var(--admin-accent-strong); }
+.restaurant-orders-tabs .rp-button:hover:not([aria-pressed='true']) { background: var(--admin-hover); color: var(--admin-ink); }
+.restaurant-orders-connection { display: inline-flex; align-items: center; gap: 7px; color: var(--admin-muted-on-bg); font-size: .8rem; }
+.restaurant-orders-connection::before { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--admin-brand); content: ''; }
+.restaurant-orders-empty { display: grid; justify-items: center; gap: 7px; text-align: center; }
+.restaurant-orders-empty svg { color: var(--admin-accent); }
+.restaurant-orders-empty strong { color: var(--admin-ink); font-size: .95rem; }
+.restaurant-orders-empty p { margin: 0; }
+.restaurant-orders-more { justify-self: start; }
+.restaurant-order-link { display: flex; min-height: 44px; align-items: center; gap: 9px; padding: 3px 5px; border-radius: 6px; text-align: start; }
+.restaurant-order-link:is(:hover, :focus-visible) { background: var(--admin-hover); }
+.restaurant-order-link > svg { flex: none; color: var(--admin-accent); }
+.restaurant-order-link span { display: grid; min-width: 0; }
+.restaurant-order-link small { color: var(--admin-muted); font-size: .75rem; overflow-wrap: anywhere; }
+.restaurant-order-link strong { overflow-wrap: anywhere; }
+.restaurant-order-price, .restaurant-order-total strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.restaurant-order-dialog { position: fixed; inset: 0; width: min(620px, calc(100% - 28px)); max-width: none; max-height: calc(100dvh - 28px); margin: auto; padding: 0; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--admin-line); border-radius: var(--admin-radius); background: var(--admin-surface); color: var(--admin-ink); box-shadow: var(--admin-shadow); }
+.restaurant-order-dialog::backdrop { background: #17222d9c; }
+.restaurant-order-dialog-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 20px 22px 16px; border-bottom: 1px solid var(--admin-line); }
+.restaurant-order-dialog-header p { margin: 0 0 3px; color: var(--admin-muted); font-size: .82rem; overflow-wrap: anywhere; }
+.restaurant-order-dialog-header h2 { margin: 0; font-size: 1.45rem; font-weight: 770; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.restaurant-order-dialog-body { display: grid; gap: 12px; padding: 17px 22px; }
+.restaurant-order-dialog-body h3 { margin: 0; font-size: .95rem; font-weight: 740; }
+.restaurant-order-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 17px; margin: 0 0 4px; }
+.restaurant-order-facts div { display: grid; align-content: start; gap: 4px; }
+.restaurant-order-facts dt { color: var(--admin-muted); font-size: .78rem; }
+.restaurant-order-facts dd { display: flex; align-items: center; gap: 6px; margin: 0; font-size: .84rem; font-weight: 590; }
+.restaurant-order-facts dd > svg { flex: none; color: var(--admin-accent); }
+.restaurant-order-lines { display: grid; gap: 0; margin: 0; padding: 0; border-block: 1px solid var(--admin-line); list-style: none; }
+.restaurant-order-lines > li { padding-block: 10px; }
+.restaurant-order-lines > li + li { border-top: 1px solid var(--admin-line); }
+.restaurant-order-line-heading { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 8px; font-size: .88rem; }
+.restaurant-order-line-heading > div { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.restaurant-order-line-heading small { color: var(--admin-muted); font-size: .78rem; }
+.restaurant-order-line-heading > strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.restaurant-order-quantity { color: var(--admin-muted); font-variant-numeric: tabular-nums; }
+.restaurant-order-options, .restaurant-order-options ul { margin: 5px 0 0; padding: 0; list-style: none; }
+.restaurant-order-options { padding-inline-start: 27px; color: var(--admin-muted); font-size: .78rem; overflow-wrap: anywhere; }
+.restaurant-order-options > li + li { margin-top: 4px; }
+.restaurant-order-options ul { margin-block-start: 2px; padding-inline-start: 9px; border-inline-start: 1px solid var(--admin-line); }
+.restaurant-order-note { padding: 10px 12px; border-radius: 7px; background: var(--admin-hover); }
+.restaurant-order-note p { margin: 3px 0 0; font-size: .83rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.restaurant-order-total { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; font-weight: 680; }
+.restaurant-order-total strong { font-size: 1.2rem; }
+.restaurant-order-history { border-top: 1px solid var(--admin-line); padding-top: 10px; font-size: .8rem; color: var(--admin-muted); }
+.restaurant-order-history summary { width: fit-content; padding-block: 4px; cursor: pointer; color: var(--admin-ink); font-weight: 640; }
+.restaurant-order-history ol { display: grid; gap: 6px; margin: 6px 0 0; padding-inline-start: 18px; }
+.restaurant-order-history li span { margin-inline-end: 6px; }
+.restaurant-order-dialog-footer { position: sticky; inset-block-end: 0; padding: 12px 22px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--admin-line); background: var(--admin-surface); }
+.restaurant-order-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 7px; }
+.restaurant-order-cancel { margin-inline-end: auto; color: var(--admin-danger); }
+.restaurant-order-confirmation p, .restaurant-order-error { margin: 0 0 10px; font-size: .84rem; }
+.restaurant-order-error { padding-inline: 22px; }
+.restaurant-order-error .rp-button { margin-block-start: 7px; }
+
+@media (max-width: 520px) {
+  .restaurant-order-dialog { width: calc(100% - 16px); max-height: calc(100dvh - 16px); }
+  .restaurant-order-dialog-header, .restaurant-order-dialog-body, .restaurant-order-dialog-footer { padding-inline: 13px; }
+  .restaurant-order-actions .rp-button { flex: 1 0 auto; min-width: min(100%, 135px); }
+  .restaurant-order-cancel { margin-inline-end: 0; }
+  .restaurant-order-facts { gap: 10px; }
+}

@@ -177,6 +177,41 @@ body:has(.menu-detail[open]) {
   margin-block-start: 20px;
 }
 
+.menu-detail__order-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.menu-detail__order-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 8px 13px;
+  border: 1px solid var(--menu-line);
+  border-radius: 8px;
+  font-weight: 750;
+  line-height: 1.25;
+}
+
+.menu-detail__order-actions .menu-detail__add {
+  flex: 1 1 245px;
+  justify-content: space-between;
+  border-color: var(--menu-accent);
+  background: var(--menu-accent);
+  color: var(--theme-on-primary);
+}
+
+.menu-detail__add span { display: flex; align-items: center; gap: 7px; }
+.menu-detail__add svg { flex: none; }
+.menu-detail__add strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.menu-detail__add:disabled { opacity: .55; cursor: not-allowed; }
+.menu-detail__order-actions .menu-detail__view-cart { flex: 1 0 auto; color: var(--menu-ink); background: var(--menu-card); }
+.menu-detail__order-status { margin: 6px 0 0; color: var(--menu-ink); font-size: .85rem; }
+.menu-detail__order-status:empty { margin: 0; }
+
 .menu-detail__media {
   display: grid;
   place-items: center;

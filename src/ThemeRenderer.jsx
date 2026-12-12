@@ -19,7 +19,7 @@ import './templates/theme-shell.css'
 
 const layouts = { 'classic-premium': ClassicPremium, minimalist: Minimalist, gastronomic: Gastronomic, 'fast-food': FastFood, rustic: Rustic, luxury: Luxury }
 
-function MenuSurface({ data, theme, designDocument, editor }) {
+function MenuSurface({ data, theme, designDocument, editor, checkoutContent, cartBar }) {
   const host = useRef(null)
   const { template, settings, variables } = theme
   const Layout = layouts[template.layout]
@@ -28,20 +28,21 @@ function MenuSurface({ data, theme, designDocument, editor }) {
   const menuData = { ...(editor ? data : catalog), restaurant }
   const motion = resolveMenuMotion(designDocument?.motion || settings.motion, template.id)
   const inline = !editor
-  const navigation = usePublicDishNavigation(inline, menuData.dishes, motion.preset === 'none')
+  const checkoutOpen = Boolean(checkoutContent)
+  const navigation = usePublicDishNavigation(inline, menuData.dishes, motion.preset === 'none', checkoutOpen)
   const activeDish = menuData.dishes.find(dish => dish.id === navigation.dishId)
   const Detail = inline ? IntegratedDishDetail : DishDetail
-  const detail = activeDish && (
+  const detail = checkoutContent || (activeDish && (
     <Detail key={activeDish.id} dish={activeDish} products={menuData.dishes} date={now}
       category={data.categories.find(category => category.id === activeDish.categoryId)}
       settings={settings} motion={motion} close={navigation.closeDish} detailRef={navigation.detailRef} />
-  )
+  ))
   useMenuEntrance(host, motion, template.id, !editor)
 
   return (
     <InlineMenuDetails.Provider value={inline}>
       <div ref={host} className="theme-menu" data-template={template.id} data-menu-motion={motion.preset} data-menu-motion-profile={motion.profile}
-        data-menu-detail-open={(inline && activeDish) ? true : undefined} style={{ ...variables, ...menuMotionStyle(motion) }}
+        data-menu-detail-open={(inline && detail) ? true : undefined} style={{ ...variables, ...menuMotionStyle(motion) }}
         onClick={event => { navigation.handleCoverLink(event); openDishFromRow(event) }}>
         {!editor && menuData.dishes.length > 0 && <MenuInteractionHint />}
         {designDocument ? (
@@ -50,15 +51,16 @@ function MenuSurface({ data, theme, designDocument, editor }) {
         ) : <Layout data={menuData} date={now} settings={settings} coverImage={settings.cover ?? template.coverImage}
           onDishOpen={navigation.openDish} detail={inline ? detail : null} />}
         {!inline && detail}
+        {cartBar}
       </div>
     </InlineMenuDetails.Provider>
   )
 }
 
-export default function ThemeRenderer({ data, templateId, settings, designDocument, editor = null }) {
+export default function ThemeRenderer({ data, templateId, settings, designDocument, editor = null, checkoutContent, cartBar }) {
   if (isGraphicDocument(designDocument)) return <GraphicMenu data={data} document={designDocument} preview />
   if (!templateId && !settings && !designDocument && isGraphicDocument(data.design?.graphicDocument)) {
-    return <GraphicMenu data={data} document={data.design.graphicDocument} />
+    return <GraphicMenu data={data} document={data.design.graphicDocument} checkoutContent={checkoutContent} cartBar={cartBar} />
   }
   const published = templateId || settings ? null : data.design?.document
   const sourced = designDocument || (isDesignDocument(published) ? published : null)
@@ -68,5 +70,6 @@ export default function ThemeRenderer({ data, templateId, settings, designDocume
     ? resolveMenuTheme(data, resolved.templateId, resolved.appearance, resolved.appearance)
     : baseTheme
 
-  return <MenuSurface key={theme.template.id} data={data} theme={theme} designDocument={resolved} editor={editor} />
+  return <MenuSurface key={theme.template.id} data={data} theme={theme} designDocument={resolved} editor={editor}
+    checkoutContent={checkoutContent} cartBar={cartBar} />
 }

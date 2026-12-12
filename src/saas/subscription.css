@@ -1,0 +1,21 @@
+.tenant-subscription { display: grid; gap: 16px; }
+.tenant-subscription__surface { display: grid; min-width: 0; gap: 14px; padding: 17px; border: 1px solid var(--admin-line); border-radius: 8px; background: var(--admin-surface); }
+.tenant-subscription__surface h2 { font-size: 1.08rem; font-weight: 750; }
+.tenant-subscription__facts, .tenant-subscription__modules { display: grid; gap: 12px; }
+.tenant-subscription__facts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr)); }
+.tenant-subscription__facts dt { color: var(--admin-muted); font-size: .83rem; }
+.tenant-subscription__facts dd { font-weight: 720; margin-block-start: 4px; }
+.tenant-subscription__modules { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
+.tenant-subscription__modules > div { border-block-start: 1px solid var(--admin-line); padding-block-start: 8px; }
+.tenant-subscription__modules dt { font-weight: 700; }
+.tenant-subscription__modules dd { font-size: .88rem; }
+.tenant-subscription__modules small { display: block; color: var(--admin-muted); }
+.tenant-inline-link { display: inline-flex; align-items: center; gap: 6px; width: fit-content; min-height: 42px; color: var(--admin-accent-ink); text-decoration: underline; text-underline-offset: 4px; }
+.tenant-page-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tenant-migration { display: grid; gap: 12px; }
+.tenant-migration input { display: block; width: min(100%, 300px); min-height: 44px; margin-block-start: 5px; padding: 7px; border: 1px solid var(--admin-line); }
+.tenant-draft-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 9px 16px; margin-block-end: 16px; padding: 10px 13px; border: 1px solid var(--admin-line); border-radius: 8px; background: var(--admin-surface); font-size: .875rem; }
+.tenant-publish-dialog { width: min(460px, calc(100% - 28px)); margin: auto; padding: 20px; border: 1px solid var(--admin-line); border-radius: 10px; background: var(--admin-surface); color: var(--admin-ink); }
+.tenant-publish-dialog::backdrop { background: #122a27a8; }
+.tenant-publish-dialog h2 { font-size: 1.25rem; font-weight: 730; }
+.tenant-publish-dialog p { margin-block: 7px 17px; }

@@ -7,6 +7,8 @@ import { MENU_PATH } from '../menu-data.js'
 import { getProductPricing } from '../product-model.js'
 import { getActiveTemplate, getTemplate } from '../template-registry.js'
 import { usePublicCatalog } from '../usePublicCatalog.js'
+import { useTenant } from '../saas/TenantContext.js'
+import { canOpenSection } from '../saas/permissions.js'
 
 const count = new Intl.NumberFormat('es-CO')
 
@@ -23,7 +25,7 @@ function getPublication(data) {
   return { name, pending }
 }
 
-function PreviewFrame() {
+function PreviewFrame({ menuPath }) {
   const aperture = useRef(null)
   const [width, setWidth] = useState(226)
   const [ready, setReady] = useState(false)
@@ -40,7 +42,7 @@ function PreviewFrame() {
   return <div className="admin-preview-frame" aria-hidden="true">
     <div ref={aperture} className="admin-preview-aperture">
       {!ready && <div className="admin-preview-loading"><MenuLoading compact label="Cargando vista previa" /></div>}
-      <iframe src={MENU_PATH} title="Vista móvil de la carta publicada" tabIndex={-1} loading="lazy" onLoad={() => setReady(true)}
+      <iframe src={menuPath} title="Vista móvil de la carta publicada" tabIndex={-1} loading="lazy" onLoad={() => setReady(true)}
         style={{ transform: `scale(${width / 360})`, visibility: ready ? 'visible' : 'hidden' }} />
     </div>
   </div>
@@ -51,20 +53,22 @@ function LiveStatus() {
 }
 
 function MenuPreviewCard({ data, onNavigate }) {
+  const tenant = useTenant()
+  const menuPath = tenant?.menuPath || MENU_PATH
   const { name, pending } = getPublication(data)
   return <section className="admin-menu-card" aria-labelledby="admin-menu-title">
     <div className="admin-menu-card-copy">
-      <LiveStatus />
+      {!tenant && <LiveStatus />}
       <h2 id="admin-menu-title">Vista previa de la carta</h2>
-      <dl><div><dt>Diseño publicado</dt><dd>{name}</dd></div></dl>
+      {!tenant && <dl><div><dt>Diseño publicado</dt><dd>{name}</dd></div></dl>}
       {pending && <p className="admin-pending">Hay cambios en el borrador.</p>}
       <div className="admin-menu-card-actions">
-        <a href={DESIGN_EDITOR_PATH} className="rp-button rp-primary"><PenTool size={16} aria-hidden="true" /> Editar carta</a>
-        <button type="button" onClick={() => onNavigate('designs')} className="rp-button rp-secondary"><PanelsTopLeft size={16} aria-hidden="true" /> Cambiar plantilla</button>
+        {(!tenant || tenant.entitlements.modules.has('editor')) && <a href={DESIGN_EDITOR_PATH} className="rp-button rp-primary"><PenTool size={16} aria-hidden="true" /> Editar carta</a>}
+        {(!tenant || tenant.entitlements.modules.has('designs')) && <button type="button" onClick={() => onNavigate('designs')} className="rp-button rp-secondary"><PanelsTopLeft size={16} aria-hidden="true" /> Cambiar plantilla</button>}
       </div>
     </div>
-    <a href={MENU_PATH} className="admin-menu-preview-link" aria-label="Abrir vista de la carta publicada">
-      <PreviewFrame />
+    <a href={menuPath} className="admin-menu-preview-link" aria-label="Abrir vista de la carta publicada">
+      <PreviewFrame menuPath={menuPath} />
       <span className="admin-preview-open"><ArrowUpRight size={17} aria-hidden="true" /></span>
     </a>
   </section>
@@ -96,6 +100,7 @@ function QrCard({ qr, expanded = false }) {
 }
 
 function Metrics({ data, navigate }) {
+  const tenant = useTenant()
   const { now } = usePublicCatalog(data)
   const entries = data.dishes.map((dish) => ({ dish, pricing: getProductPricing(dish, data.dishes, now) }))
   const metrics = [
@@ -108,7 +113,7 @@ function Metrics({ data, navigate }) {
   ]
 
   return <section className="admin-metrics" aria-label="Resumen del catálogo">
-    {metrics.map(({ name, value, icon: Icon, target, hint, tone }) => <button className="admin-metric" key={name} type="button" onClick={() => navigate(target, hint)}>
+    {metrics.filter(({ target }) => !tenant || canOpenSection(target, tenant.entitlements.modules)).map(({ name, value, icon: Icon, target, hint, tone }) => <button className="admin-metric" key={name} type="button" onClick={() => navigate(target, hint)}>
       <span className={`admin-metric-mark${tone ? ` admin-metric-${tone}` : ''}`}><Icon size={18} strokeWidth={1.8} aria-hidden="true" /></span>
       <strong>{count.format(value)}</strong>
       <span>{name}</span>
@@ -117,17 +122,19 @@ function Metrics({ data, navigate }) {
 }
 
 export function MenuOperations({ data, qr, onNavigate }) {
+  const tenant = useTenant()
   return <section aria-labelledby="analytics-menu-management">
     <h2 id="analytics-menu-management" className="analytics-section-heading">Carta y catálogo</h2>
     <Metrics data={data} navigate={onNavigate} />
     <div className="admin-overview-grid">
       <MenuPreviewCard data={data} onNavigate={onNavigate} />
-      <QrCard qr={qr} />
+      {(!tenant || tenant.entitlements.modules.has('qr')) && <QrCard qr={qr} />}
     </div>
   </section>
 }
 
 export function AdminDigitalMenu({ data, qr, onNavigate }) {
+  const tenant = useTenant()
   return <>
     <div className="admin-overview-grid admin-digital-grid">
       <QrCard qr={qr} expanded />
@@ -138,7 +145,7 @@ export function AdminDigitalMenu({ data, qr, onNavigate }) {
       <div><strong>Un enlace para tu carta</strong>
         <p>El QR abre la versión publicada aunque actualices el catálogo o el diseño.</p>
         <p>Los QR recién descargados identifican los accesos en Resumen. Los códigos anteriores siguen abriendo la carta.</p>
-        {qr.local && <p>Para escanear desde otro celular, abre CartaViva desde una dirección accesible en ese dispositivo y descarga el QR desde allí. Los cambios de esta demo se guardan por navegador.</p>}
+        {qr.local && <p>Para escanear desde otro celular, abre CartaViva desde una dirección accesible en ese dispositivo y descarga el QR desde allí.{!tenant && ' Los cambios de esta demo se guardan por navegador.'}</p>}
       </div>
     </aside>
   </>

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "document": {
+    "version": 2,
+    "name": "Mesa de temporada",
+    "mode": "adaptive",
+    "appearance": { "primary": "#914631", "secondary": "#4c654a", "ink": "#2d3427", "background": "#fff3d9", "font": "dm-sans", "display": "fraunces", "showPhotos": true, "showDescriptions": true },
+    "pages": [{
+      "id": "carta", "name": "Carta", "width": 760, "height": 1200, "background": "#fff3d9", "detailStart": 176,
+      "objects": [
+        { "id": "cover-rule", "type": "line", "x": 28, "y": 35, "width": 704, "height": 6, "style": { "borderColor": "#914631", "borderWidth": 2 }, "props": { "section": "cover" } },
+        { "id": "restaurant-name", "type": "text", "x": 28, "y": 58, "width": 704, "height": 84, "binding": { "kind": "restaurant", "field": "name" }, "style": { "font": "fraunces", "size": 52, "weight": 700, "color": "#2d3427", "align": "center" }, "props": { "semantic": "heading", "section": "cover" } },
+        { "id": "catalogo", "type": "catalog", "x": 28, "y": 176, "width": 704, "height": 960, "props": { "showPhotos": true, "showDescriptions": true, "section": "catalog" }, "style": { "size": 18, "color": "#2d3427" } }
+      ]
+    }]
+  }
+}

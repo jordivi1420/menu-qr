@@ -4,10 +4,12 @@ import { notifyAdmin } from '../admin/admin-activity.js'
 import { newId } from '../menu-data.js'
 import {
   blankGraphicPage, createGraphicTemplate, currentGraphic, duplicateGraphicPage,
-  getCustomGraphics, makeGraphicObject, makeGraphicVariant, resolveGraphicPage,
+  getCustomGraphics, makeGraphicObject, makeGraphicVariant, resolveGraphicPage, syncGraphicCatalogue,
 } from './graphic-model.js'
 import { applyGraphicTextCatalog, planGraphicTextEdit } from './graphic-text.js'
 import { graphicSnapshot, storePublishedGraphic } from './graphic-publication.js'
+import { useTenant } from '../saas/TenantContext.js'
+import { samePublicDesign } from '../saas/publication-design.js'
 
 const HISTORY_SIZE = 50
 const saveError = 'El navegador no pudo guardar el documento. Libera espacio o usa imágenes más livianas.'
@@ -34,6 +36,7 @@ function box(object) {
 }
 
 export default function useGraphicEditor({ data, updateData, templateId }) {
+  const tenant = useTenant()
   const [document, setDocument] = useState(() => createGraphicTemplate(data, templateId) || currentGraphic(data))
   const [pageId, setPageId] = useState(() => document.pages[0].id)
   const [device, setDevice] = useState(() => window.innerWidth < 680 ? 'mobile' : 'desktop')
@@ -46,7 +49,8 @@ export default function useGraphicEditor({ data, updateData, templateId }) {
   const basePage = document.pages.find(({ id }) => id === pageId) || document.pages[0]
   const page = resolveGraphicPage(basePage, device, document.mode)
   const published = useMemo(() => currentGraphic(data, { draft: false }), [data.design, data.restaurant, data.categories, data.dishes])
-  const dirty = useMemo(() => !equal(document, published), [document, published])
+  const dirty = useMemo(() => !samePublicDesign({ graphicDocument: document }, { graphicDocument: published }), [document, published])
+  const canPublish = tenant ? tenant.canPublish && (dirty || tenant.needsPublication) : dirty
 
   useEffect(() => {
     if (!initialTemplate.current) return
@@ -60,7 +64,16 @@ export default function useGraphicEditor({ data, updateData, templateId }) {
     window.history.replaceState(null, '', url)
   }, [updateData])
 
+  useEffect(() => {
+    const next = syncGraphicCatalogue(current.current, data)
+    if (next !== current.current) {
+      current.current = next
+      setDocument(next)
+    }
+  }, [data])
+
   function write(next, targetPage, label, catalogChange, direction = 'forward') {
+    next = syncGraphicCatalogue(next, data)
     lastWriteError.current = ''
     if (!updateData((latest) => {
       try {
@@ -319,8 +332,8 @@ export default function useGraphicEditor({ data, updateData, templateId }) {
     return commit({ ...previous, pages }, 'Reordenar página')
   }
 
-  function chooseTemplate(id) {
-    const next = createGraphicTemplate(data, id)
+  function chooseTemplate(id, remote) {
+    const next = createGraphicTemplate(remote ? { ...data, remoteDefinitions: { [id]: remote } } : data, id)
     if (!next) return false
     return commit(next, 'Cambiar plantilla', next.pages[0].id, 'Plantilla cargada en el borrador.')
   }
@@ -334,7 +347,7 @@ export default function useGraphicEditor({ data, updateData, templateId }) {
     return commit(next, 'Restaurar versión publicada', next.pages[0].id, 'Versión publicada recuperada en el borrador.')
   }
 
-  function publish() {
+  async function publish() {
     const next = current.current
     const snapshot = graphicSnapshot(next, data.dishes)
     if (!updateData((latest) => storePublishedGraphic(storeGraphic(latest, snapshot), snapshot))) {
@@ -343,6 +356,10 @@ export default function useGraphicEditor({ data, updateData, templateId }) {
     }
     current.current = snapshot
     setDocument(snapshot)
+    if (tenant) {
+      try { await tenant.publish() }
+      catch (error) { notifyToast({ type: 'error', text: error.message }); return false }
+    }
     notifyToast({ type: 'success', text: 'Carta publicada. El enlace y el código QR siguen activos.' })
     notifyAdmin('Se publicó el diseño de la carta digital.')
     return true
@@ -402,6 +419,6 @@ export default function useGraphicEditor({ data, updateData, templateId }) {
     undo: () => travel('undo'), redo: () => travel('redo'),
     canUndo: historyRef.current.past.length > 0, canRedo: historyRef.current.future.length > 0,
     history: historyRef.current.past.map(({ label }, index, all) => ({ label, active: index === all.length - 1 })),
-    dirty, createVariant, resetVariant,
+    dirty, canPublish, createVariant, resetVariant,
   }
 }

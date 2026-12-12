@@ -229,26 +229,46 @@ function GraphicPattern({ object }) {
 
 function GraphicCatalog({ object, data, interactive, onDishOpen }) {
   const props = object.props || {}
-  const products = props.categoryId ? data.dishes.filter(({ categoryId }) => categoryId === props.categoryId) : data.dishes
   const style = canvasTextStyle(object.style || {})
-  return (
-    <div className="graph-element__catalog" style={{ ...style, gridTemplateColumns: `repeat(${Math.min(4, Math.max(1, Number(props.columns) || 1))}, minmax(0, 1fr))` }}>
-      {products.map((dish) => {
-        const pricing = getProductPricing(dish, data.dishes)
-        const photo = safeGraphicImage(getProductPhoto(dish, pricing))
-        return <div className="graph-catalog-row" key={dish.id} data-menu-dish={interactive ? dish.id : undefined}
-          data-menu-reveal={interactive ? 'dish' : undefined} data-analytics-category={interactive ? dish.categoryId : undefined}>
-          {props.showPhotos !== false && photo && <img src={photo} alt="" loading="lazy" />}
-          <div className="graph-catalog-row__copy">
-            {interactive ? <DishAction dish={{ ...dish, photo }} photos={props.showPhotos !== false} open={onDishOpen}>{dish.name}</DishAction> : <strong>{dish.name}</strong>}
-            {props.showDescriptions !== false && dish.description && <p>{dish.description}</p>}
-          </div>
-          {(props.showPrices !== false || !pricing.available) && <span className="graph-catalog-row__price">{props.showPrices !== false && formatProductPrice(dish, data.dishes)}{!pricing.available && <small>Agotado</small>}</span>}
+  const columns = { gridTemplateColumns: `repeat(${Math.min(4, Math.max(1, Number(props.columns) || 1))}, minmax(0, 1fr))` }
+
+  function rows(products) {
+    return products.map(dish => {
+      const pricing = getProductPricing(dish, data.dishes)
+      const photo = safeGraphicImage(getProductPhoto(dish, pricing))
+      return <div className="graph-catalog-row" key={dish.id} data-menu-dish={interactive ? dish.id : undefined}
+        data-menu-reveal={interactive ? 'dish' : undefined} data-analytics-category={interactive ? dish.categoryId : undefined}>
+        {props.showPhotos !== false && photo && <img src={photo} alt="" loading="lazy" />}
+        <div className="graph-catalog-row__copy">
+          {interactive ? <DishAction dish={{ ...dish, photo }} photos={props.showPhotos !== false} open={onDishOpen}>{dish.name}</DishAction> : <strong>{dish.name}</strong>}
+          {props.showDescriptions !== false && dish.description && <p>{dish.description}</p>}
         </div>
-      })}
-      {products.length === 0 && <span>La carta aún no tiene platos.</span>}
+        {(props.showPrices !== false || !pricing.available) && <span className="graph-catalog-row__price">{props.showPrices !== false && formatProductPrice(dish, data.dishes)}{!pricing.available && <small>Agotado</small>}</span>}
+      </div>
+    })
+  }
+
+  if (props.categoryId) {
+    const products = data.dishes.filter(({ categoryId }) => categoryId === props.categoryId)
+    return <div className="graph-element__catalog" style={{ ...style, ...columns }}>
+      {products.length ? rows(products) : <span>La carta aún no tiene platos.</span>}
     </div>
-  )
+  }
+
+  const sections = new Map(data.categories.map(({ id, name }) => [id, { name, products: [] }]))
+  const other = { name: 'Otros productos', products: [] }
+  for (const dish of data.dishes) (sections.get(dish.categoryId) || other).products.push(dish)
+  if (other.products.length) sections.set(null, other)
+
+  return <div className="graph-element__catalog" style={style}>
+    {[...sections].map(([id, { name, products }]) => products.length > 0 && (
+      <section aria-label={name} data-menu-category={id || undefined} key={id ? `category-${id}` : 'unassigned'}>
+        <h2 className="graph-catalog-category" data-menu-reveal={interactive ? 'category' : undefined}>{name}</h2>
+        <div className="graph-catalog-grid" style={columns}>{rows(products)}</div>
+      </section>
+    ))}
+    {!data.dishes.length && <span>La carta aún no tiene platos.</span>}
+  </div>
 }
 
 export function CanvasElement({ object, data, editing = false, thumbnail = false, onDishOpen }) {

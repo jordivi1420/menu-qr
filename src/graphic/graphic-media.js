@@ -8,7 +8,8 @@ const internalURL = /^url\(\s*#[\w.-]+\s*\)$/
 export function safeGraphicImage(value) {
   if (typeof value !== 'string') return ''
   return /^data:image\/(?:jpeg|png|webp|avif|gif|bmp);base64,[A-Za-z0-9+/=]+$/i.test(value)
-    || /^\/images\/(?:food-elements\/)?[\w.-]+$/i.test(value) ? value : ''
+    || /^\/images\/(?:food-elements\/)?[\w.-]+$/i.test(value)
+    || /^blob:https?:\/\/[\w.:[\]-]+\/[\da-f-]+$/i.test(value) ? value : ''
 }
 
 export function graphicPageStyle(page) {

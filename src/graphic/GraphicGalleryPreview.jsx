@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Check, Monitor, Pencil, Smartphone, Tablet, X } from 'lucide-react'
 import MenuPreview from '../MenuPreview.jsx'
 import GraphicMenu from './GraphicMenu.jsx'
@@ -12,7 +12,7 @@ const devices = [
   { id: 'mobile', label: 'Celular', icon: Smartphone, width: 360 },
 ]
 
-export default function GraphicGalleryPreview({ item, data, active, onCustomize, onApply, onClose }) {
+export default function GraphicGalleryPreview({ item, data, active, draftOnly, onCustomize, onApply, onClose }) {
   const dialog = useRef(null)
   const scroll = useRef(null)
   const confirm = useRef(null)
@@ -20,13 +20,25 @@ export default function GraphicGalleryPreview({ item, data, active, onCustomize,
   const [device, setDevice] = useState(() => window.innerWidth < 600 ? devices[2] : window.innerWidth < 960 ? devices[1] : devices[0])
   const [confirmation, setConfirmation] = useState(false)
   const [failed, setFailed] = useState(false)
-  const hasUpdate = active && !item.custom && hasGraphicRecipeUpdate(item.id, data.design?.graphicDocument)
+  const [remote, setRemote] = useState(null)
+  const hasUpdate = active && !item.custom && (item.versionId
+    ? item.versionId !== data.design?.graphicDocument?.templateVersion : hasGraphicRecipeUpdate(item.id, data.design?.graphicDocument))
   const showPublished = active && !hasUpdate
   const legacy = showPublished && !isGraphicDocument(data.design?.graphicDocument)
   const graphic = useMemo(() => {
     if (showPublished) return currentGraphic(data, { draft: false })
+    if (item.versionId) return remote?.versionId === item.versionId ? remote.document : null
     return createGraphicTemplate(data, item.id)
-  }, [showPublished, data, item.id])
+  }, [showPublished, data, item.id, item.versionId, remote])
+
+  useEffect(() => {
+    if (showPublished || !item.versionId) return
+    let current = true
+    import('../saas/catalogue.js').then(({ loadRemoteTemplate }) => loadRemoteTemplate(item))
+      .then(document => { if (current) setRemote({ versionId: item.versionId, document }) })
+      .catch(() => { if (current) setRemote({ versionId: item.versionId, document: null }) })
+    return () => { current = false }
+  }, [item, showPublished])
 
   useLayoutEffect(() => {
     if (!dialog.current.open) dialog.current.showModal()
@@ -71,23 +83,24 @@ export default function GraphicGalleryPreview({ item, data, active, onCustomize,
         <div className="graphic-preview__pages" style={{ '--preview-page-width': `${device.width}px` }}>
           {legacy ? <MenuPreview data={data} width={device.width} />
             : graphic ? <GraphicMenu key={device.id} data={data} document={graphic} device={device.id} preview />
-              : <p role="status">Este diseño ya no está disponible.</p>}
+              : <p role="status">{item.versionId && remote?.versionId !== item.versionId ? 'Cargando la definición…' : 'Este diseño ya no está disponible.'}</p>}
         </div>
       </div>
       <footer className="graphic-preview__footer">
         {confirmation ? <>
           <p className="graphic-preview__decision">
-            {failed ? <span role="alert">No se pudo aplicar la plantilla. Revisa el almacenamiento del navegador e inténtalo de nuevo.</span>
-              : 'La carta publicada se actualizará en la misma dirección.'}
+            {failed ? <span role="alert">No se pudo aplicar la plantilla. Vuelve a intentarlo.</span>
+              : draftOnly ? 'El diseño se guardará en el borrador. Podrás publicar la carta cuando esté lista.'
+                : 'La carta publicada se actualizará en la misma dirección.'}
           </p>
           <div className="graphic-preview__actions">
             <button type="button" className="graphic-preview__secondary" onClick={cancelPublication}>Cancelar</button>
-            <button ref={confirm} type="button" className="graphic-catalogue__blank" onClick={apply}>Confirmar publicación</button>
+            <button ref={confirm} type="button" className="graphic-catalogue__blank" onClick={apply}>{draftOnly ? 'Confirmar plantilla' : 'Confirmar publicación'}</button>
           </div>
         </> : <>
-          {showPublished && <span className="graphic-preview__published"><Check size={15} aria-hidden="true" /> Publicado</span>}
+          {showPublished && <span className="graphic-preview__published"><Check size={15} aria-hidden="true" /> {draftOnly ? 'Borrador' : 'Publicado'}</span>}
           <div className="graphic-preview__actions">
-            <button type="button" className="graphic-preview__secondary" onClick={() => onCustomize(hasUpdate)}><Pencil size={15} aria-hidden="true" /> Personalizar diseño</button>
+            {onCustomize && <button type="button" className="graphic-preview__secondary" onClick={() => onCustomize(hasUpdate)}><Pencil size={15} aria-hidden="true" /> Personalizar diseño</button>}
             {onApply && !showPublished && <button ref={applyButton} type="button" className="graphic-catalogue__blank" disabled={!graphic}
               onClick={() => setConfirmation(true)}>Aplicar plantilla</button>}
           </div>

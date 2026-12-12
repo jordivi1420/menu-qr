@@ -240,7 +240,19 @@
 .menu-inline-detail__total[data-pinned] { visibility: visible; }
 .menu-inline-detail__total strong { color: var(--menu-accent); font-size: 1.17rem; font-variant-numeric: tabular-nums; }
 
+.menu-inline-detail:has(.menu-detail__order) { --detail-rail-height: 125px; }
+
 @container dish-detail (width < 696px) {
+  .menu-inline-detail .menu-detail__order {
+    position: sticky;
+    z-index: 3;
+    inset-block-end: max(8px, env(safe-area-inset-bottom));
+    padding: 8px;
+    border: 1px solid var(--detail-outline);
+    border-radius: 10px;
+    background: var(--theme-background);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--menu-ink) 12%, transparent);
+  }
   .menu-inline-detail :is(.menu-detail__thumbs button, .menu-video-action, .menu-detail__player, .menu-detail__option, .menu-detail__chip, input) {
     scroll-margin-block-end: calc(var(--detail-rail-height) + env(safe-area-inset-bottom));
   }

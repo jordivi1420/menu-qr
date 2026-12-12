@@ -1,0 +1,51 @@
+.saas-account {
+  --saas-ink: #172928;
+  --saas-muted: #516563;
+  --saas-accent: #07584e;
+  --saas-line: #c7d7d3;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 23px;
+  min-height: 100dvh;
+  padding: 24px 15px;
+  color: var(--saas-ink);
+  background: #eaf1ef;
+  font-family: 'DM Sans Variable', system-ui, sans-serif;
+}
+.saas-account__logo { max-width: 160px; }
+.saas-account__card {
+  display: grid;
+  gap: 16px;
+  width: min(100%, 435px);
+  padding: clamp(20px, 5.5vw, 38px);
+  border: 1px solid var(--saas-line);
+  border-radius: 14px;
+  background: #fff;
+}
+.saas-account__card--wide { width: min(100%, 700px); }
+.saas-account__card h1 { font-size: clamp(1.7rem, 5vw, 2.3rem); line-height: 1.06; font-weight: 720; letter-spacing: -.037em; }
+.saas-account__card > p { color: var(--saas-muted); line-height: 1.5; }
+.saas-account__tag { width: fit-content; padding: 4px 9px; border-radius: 5px; color: #67481b; background: #f6ebd0; font-size: .84rem; font-weight: 700; }
+.saas-form, .saas-account__actions { display: grid; gap: 14px; }
+.saas-form label { display: grid; gap: 6px; font-size: .91rem; font-weight: 680; }
+.saas-form input {
+  width: 100%;
+  min-height: 46px;
+  padding: 7px 11px;
+  border: 1px solid var(--saas-line);
+  border-radius: 6px;
+  background: #fff;
+}
+.saas-form input:read-only { background: #f0f5f3; }
+.saas-primary, .saas-link { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; font-weight: 700; }
+.saas-primary { padding: 10px 14px; border-radius: 7px; background: #095e52; color: #fff; }
+.saas-primary:hover { background: #064b41; }
+.saas-primary:disabled { opacity: .72; cursor: wait; }
+.saas-link { width: fit-content; color: #07584e; text-align: start; text-decoration: underline; text-underline-offset: 3px; }
+.saas-feedback { padding: 9px 12px; border-radius: 6px; color: #105548; background: #e7f3ee; font-size: .9rem; }
+.saas-account__card .saas-feedback[data-error] { color: #842e28; background: #faecea; }
+.saas-account :focus-visible { outline: 2px solid #136c60; outline-offset: 3px; }
+.saas-account__identity { padding: 10px 12px; border: 1px solid var(--saas-line); border-radius: 6px; }
+.saas-account__identity summary { cursor: pointer; font-weight: 650; }
+.saas-account__identity code { display: block; margin-top: 7px; overflow-wrap: anywhere; user-select: all; }

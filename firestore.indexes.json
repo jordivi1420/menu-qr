@@ -1,0 +1,77 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "restaurants",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "startsAt", "order": "ASCENDING" },
+        { "fieldPath": "endsAt", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "restaurants",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "endsAt", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "payments",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "paidAt", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "payments",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "restaurantId", "order": "ASCENDING" },
+        { "fieldPath": "paidAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "orders",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "orders",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "audit",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "restaurantId", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": [
+    { "collectionGroup": "draft", "fieldPath": "dishes", "indexes": [] },
+    { "collectionGroup": "draft", "fieldPath": "categories", "indexes": [] },
+    { "collectionGroup": "draft", "fieldPath": "restaurant", "indexes": [] },
+    { "collectionGroup": "draft", "fieldPath": "design", "indexes": [] },
+    { "collectionGroup": "draft", "fieldPath": "designEditor", "indexes": [] },
+    { "collectionGroup": "draft", "fieldPath": "brand", "indexes": [] },
+    { "collectionGroup": "publicMenus", "fieldPath": "data", "indexes": [] },
+    { "collectionGroup": "publicMenus", "fieldPath": "assetFiles", "indexes": [] },
+    { "collectionGroup": "templateDrafts", "fieldPath": "document", "indexes": [] },
+    { "collectionGroup": "versions", "fieldPath": "document", "indexes": [] },
+    { "collectionGroup": "audit", "fieldPath": "details", "indexes": [] },
+    { "collectionGroup": "operations", "fieldPath": "result", "indexes": [] },
+    { "collectionGroup": "orders", "fieldPath": "lines", "indexes": [] },
+    { "collectionGroup": "orders", "fieldPath": "history", "indexes": [] }
+  ]
+}

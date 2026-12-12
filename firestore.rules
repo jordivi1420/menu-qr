@@ -1,0 +1,158 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function verified() {
+      return request.auth != null && request.auth.token.get('email_verified', false) == true;
+    }
+
+    function platform() {
+      return verified() && request.auth.token.get('platformAdmin', false) == true;
+    }
+
+    function self(uid) {
+      return verified() && request.auth.uid == uid;
+    }
+
+    function paginated() {
+      return request.query.limit != null && request.query.limit <= 100;
+    }
+
+    function userRestaurant() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.restaurantId;
+    }
+
+    function restaurant(id) {
+      return get(/databases/$(database)/documents/restaurants/$(id)).data;
+    }
+
+    function member(id) {
+      let membership = get(/databases/$(database)/documents/restaurants/$(id)/members/$(request.auth.uid)).data;
+      return membership.active == true && membership.role == 'owner';
+    }
+
+    function owns(id) {
+      return verified() && member(id);
+    }
+
+    function inTerm(account) {
+      return account.status == 'active'
+        && account.startsAt <= request.time && request.time < account.endsAt;
+    }
+
+    function enabled(account, planModules, module) {
+      return account.get('overrides', {}).get(module, module in planModules) == true;
+    }
+
+    function draftRead(area, account, modules) {
+      let designs = enabled(account, modules, 'designs') || enabled(account, modules, 'editor');
+      let catalog = enabled(account, modules, 'products') || enabled(account, modules, 'categories')
+        || enabled(account, modules, 'promotions') || designs;
+      return (area in ['products', 'promotions', 'categories'] && catalog)
+        || (area in ['designs', 'editor'] && designs)
+        || (area == 'brand' && (enabled(account, modules, 'brand') || enabled(account, modules, 'editor')))
+        || (area == 'profile' && (catalog || enabled(account, modules, 'brand')
+          || enabled(account, modules, 'overview') || enabled(account, modules, 'qr')));
+    }
+
+    function draftWrite(area, account, modules) {
+      return (area == 'profile' && enabled(account, modules, 'brand'))
+        || (area == 'brand' && enabled(account, modules, 'brand'))
+        || (area == 'products' && enabled(account, modules, 'products'))
+        || (area == 'promotions' && enabled(account, modules, 'promotions'))
+        || (area == 'categories' && enabled(account, modules, 'categories'))
+        || (area == 'designs' && (enabled(account, modules, 'designs') || enabled(account, modules, 'editor')))
+        || (area == 'editor' && enabled(account, modules, 'editor'));
+    }
+
+    function draftAccess(id, area, writing) {
+      let account = restaurant(id);
+      let modules = get(/databases/$(database)/documents/plans/$(account.planId)).data.modules;
+      return inTerm(account) && (writing ? draftWrite(area, account, modules) : draftRead(area, account, modules));
+    }
+
+    function limitedList(data, field, size) {
+      return data.keys().hasOnly([field]) && data[field] is list && data[field].size() <= size;
+    }
+
+    function validDraft(area) {
+      let data = request.resource.data;
+      return (area == 'products' && limitedList(data, 'dishes', 500))
+        || (area == 'promotions' && limitedList(data, 'dishes', 500))
+        || (area == 'categories' && limitedList(data, 'categories', 200))
+        || (area == 'designs' && data.keys().hasOnly(['design']) && data.design is map)
+        || (area == 'editor' && data.keys().hasOnly(['designEditor']) && data.designEditor is map)
+        || (area == 'brand' && data.keys().hasOnly(['brand']) && (data.brand is map || data.brand == null))
+        || (area == 'profile' && data.keys().hasOnly(['restaurant']) && data.restaurant is map
+          && data.restaurant.name is string && data.restaurant.name.size() > 0 && data.restaurant.name.size() <= 150);
+    }
+
+    function canSeeTemplates() {
+      let id = userRestaurant();
+      return member(id) && draftAccess(id, 'designs', false);
+    }
+
+    match /users/{uid} {
+      allow get: if self(uid) || platform();
+    }
+
+    match /applications/{uid} {
+      allow get: if self(uid) || platform();
+      allow list: if platform() && paginated();
+    }
+
+    match /restaurants/{id} {
+      allow get: if platform() || owns(id);
+      allow list: if platform() && paginated();
+
+      match /members/{uid} {
+        allow get: if platform() || (self(uid) && member(id));
+        allow list: if platform() && paginated();
+      }
+
+      match /draft/{area} {
+        allow get: if area in ['products', 'promotions', 'categories', 'profile', 'brand', 'designs', 'editor']
+          && (platform() || (owns(id) && draftAccess(id, area, false)));
+        allow create, update: if owns(id) && draftAccess(id, area, true) && validDraft(area);
+      }
+    }
+
+    match /plans/{id} {
+      allow get: if platform() || (verified() && member(userRestaurant()) && restaurant(userRestaurant()).planId == id);
+      allow list: if platform() && paginated();
+    }
+
+    match /payments/{id} {
+      allow get: if platform() || (verified() && resource.data.restaurantId == userRestaurant() && member(userRestaurant()));
+      allow list: if paginated() && (platform()
+        || (verified() && resource.data.restaurantId == userRestaurant() && member(userRestaurant())));
+    }
+
+    match /audit/{id} {
+      allow get: if platform();
+      allow list: if platform() && paginated();
+    }
+
+    match /publicMenus/{slug} {
+      allow get: if true;
+    }
+
+    match /templates/{id} {
+      allow get: if platform() || (verified() && resource.data.status in ['published', 'archived'] && canSeeTemplates());
+      allow list: if paginated() && (platform() || (verified() && resource.data.status in ['published', 'archived'] && canSeeTemplates()));
+
+      match /versions/{version} {
+        allow get: if platform() || (verified() && resource.data.status == 'published' && canSeeTemplates());
+        allow list: if platform() && paginated();
+      }
+    }
+
+    match /templateDrafts/{id} {
+      allow get: if platform();
+      allow list: if platform() && paginated();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

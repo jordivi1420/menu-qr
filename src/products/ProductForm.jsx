@@ -102,7 +102,7 @@ function wizardIssues(draft, product, categories, products) {
   return [type, general, configuration, media];
 }
 
-function WizardProgress({ current, reached, attempted, issues, onSelect, busy }) {
+function WizardProgress({ current, reached, attempted, issues, onSelect, uploading, saving }) {
   return <nav className="pc-progress" aria-label="Pasos del producto">
     <ol>{steps.map(({ label, short }, index) => {
       const problem = attempted.has(index) && Boolean(Object.keys(issues[index] || {}).length);
@@ -111,7 +111,7 @@ function WizardProgress({ current, reached, attempted, issues, onSelect, busy })
         <button type="button" className="pc-progress-step" aria-label={`Paso ${index + 1}. ${label}`}
           aria-current={current === index ? 'step' : undefined}
           data-state={problem ? 'error' : complete ? 'complete' : 'pending'}
-          disabled={index > reached || (busy && index > current)} onClick={() => onSelect(index)}>
+          disabled={saving || index > reached || (uploading && index > current)} onClick={() => onSelect(index)}>
           <span className="pc-step-number">{complete && current !== index ? <Check size={14} aria-hidden="true" /> : index + 1}</span>
           <span className="pc-step-full">{label}</span><span className="pc-step-short" aria-hidden="true">{short}</span>
         </button>
@@ -120,10 +120,10 @@ function WizardProgress({ current, reached, attempted, issues, onSelect, busy })
   </nav>;
 }
 
-function TypeSelection({ value, onChange }) {
+function TypeSelection({ value, allowedTypes, onChange }) {
   return <fieldset className="pc-type-picker">
     <legend className="pc-sr-only">Tipo de producto</legend>
-    <div className="pc-type-grid">{Object.entries(PRODUCT_TYPES).map(([type, label]) => {
+    <div className="pc-type-grid">{Object.entries(PRODUCT_TYPES).filter(([type]) => !allowedTypes || allowedTypes.includes(type)).map(([type, label]) => {
       const { icon: Icon, description, example } = typeOptions[type];
       return <label key={type} className="pc-type-option">
         <span className="pc-type-icon"><Icon size={21} strokeWidth={1.8} aria-hidden="true" /></span>
@@ -143,7 +143,7 @@ function GeneralFields({ draft, categories, onChange, error, onCreateCategory })
       <option value="">Selecciona una categoría</option>
       {categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
     </ProductSelect>
-      <button type="button" className="rp-button rp-text-button pc-create-category" onClick={onCreateCategory}><Plus size={16} aria-hidden="true" /> Nueva categoría</button>
+      {onCreateCategory && <button type="button" className="rp-button rp-text-button pc-create-category" onClick={onCreateCategory}><Plus size={16} aria-hidden="true" /> Nueva categoría</button>}
     </div>
     <div className="pc-general-description">
       <ProductField label="Descripción" hint="Incluye los ingredientes principales o el acompañamiento." error={error('description')}>
@@ -184,10 +184,10 @@ function ProductMedia({ draft, error, onChange, onUploadState }) {
   </ProductSection>;
 }
 
-function ReviewGroup({ title, onEdit, children }) {
+function ReviewGroup({ title, onEdit, disabled, children }) {
   return <section className="pc-review-group">
     <div className="pc-review-group-head"><h3>{title}</h3>
-      <button type="button" className="rp-button rp-secondary" aria-label={`Editar ${title.toLocaleLowerCase('es')}`} onClick={onEdit}>
+      <button type="button" className="rp-button rp-secondary" aria-label={`Editar ${title.toLocaleLowerCase('es')}`} onClick={onEdit} disabled={disabled}>
         <Pencil size={14} aria-hidden="true" />Editar
       </button>
     </div>
@@ -231,20 +231,20 @@ function ReviewConfiguration({ product, products }) {
   </dl>;
 }
 
-function ProductReview({ product, category, products, onEdit, onPreview }) {
+function ProductReview({ product, category, products, onEdit, onPreview, saving }) {
   const pricing = getProductPricing(product, products);
   const photo = getProductPhoto(product, pricing);
   const status = pricing.available ? 'Disponible' : pricing.active === false && product.available ? 'Fuera de vigencia' : 'Agotado';
   return <div className="pc-review">
     <div className="pc-review-summary">
-      <ReviewGroup title="Tipo de producto" onEdit={() => onEdit(0)}><p>{PRODUCT_TYPES[product.type]}</p></ReviewGroup>
-      <ReviewGroup title="Información general" onEdit={() => onEdit(1)}>
+      <ReviewGroup title="Tipo de producto" onEdit={() => onEdit(0)} disabled={saving}><p>{PRODUCT_TYPES[product.type]}</p></ReviewGroup>
+      <ReviewGroup title="Información general" onEdit={() => onEdit(1)} disabled={saving}>
         <dl><div><dt>Nombre</dt><dd>{product.name}</dd></div><div><dt>Categoría</dt><dd>{category?.name}</dd></div>
           <div><dt>Disponibilidad</dt><dd>{product.available === false ? 'Deshabilitado' : status}</dd></div></dl>
         <p>{product.description}</p>
       </ReviewGroup>
-      <ReviewGroup title="Precios y configuración" onEdit={() => onEdit(2)}><ReviewConfiguration product={product} products={products} /></ReviewGroup>
-      <ReviewGroup title="Multimedia y complementos" onEdit={() => onEdit(3)}>
+      <ReviewGroup title="Precios y configuración" onEdit={() => onEdit(2)} disabled={saving}><ReviewConfiguration product={product} products={products} /></ReviewGroup>
+      <ReviewGroup title="Multimedia y complementos" onEdit={() => onEdit(3)} disabled={saving}>
         <dl>
           <div><dt>Fotografías</dt><dd>{product.photos.length || 'Sin fotos'}</dd></div>
           <div><dt>Video</dt><dd>{product.video ? 'Enlace agregado' : 'Sin video'}</dd></div>
@@ -267,7 +267,7 @@ function ProductReview({ product, category, products, onEdit, onPreview }) {
         <span>{category?.name}</span><h4>{product.name}</h4>
         <div><strong>{formatProductPrice(product, products)}</strong><span className="pc-review-status" data-available={pricing.available}>{status}</span></div>
       </div>
-      <button type="button" className="rp-button rp-secondary" onClick={onPreview}><Eye size={17} aria-hidden="true" />Abrir vista previa interactiva</button>
+      <button type="button" className="rp-button rp-secondary" onClick={onPreview} disabled={saving}><Eye size={17} aria-hidden="true" />Abrir vista previa interactiva</button>
     </aside>
   </div>;
 }
@@ -298,7 +298,7 @@ function DetailPreview({ product, category, products, menuData, close }) {
   </div>;
 }
 
-export default function ProductForm({ dish, categories, products, menuData, initialType = 'simple', initialFocus, onCancel, onSave, onSaveCategory }) {
+export default function ProductForm({ dish, categories, products, menuData, allowedTypes, initialType = 'simple', initialFocus, onCancel, onSave, onSaveCategory }) {
   const startAt = initialFocus === 'variants' && dish?.type === 'variant' ? 2 : dish ? 1 : 0;
   const [draft, setDraft] = useState(() => {
     const type = Object.hasOwn(PRODUCT_TYPES, initialType) ? initialType : 'simple';
@@ -311,6 +311,8 @@ export default function ProductForm({ dish, categories, products, menuData, init
   const [attempted, setAttempted] = useState(() => new Set());
   const [variantPriceIssue, setVariantPriceIssue] = useState(null);
   const [uploads, setUploads] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [preview, setPreview] = useState(false);
   const [categoryDialog, setCategoryDialog] = useState(false);
   const form = useRef(null);
@@ -331,6 +333,7 @@ export default function ProductForm({ dish, categories, products, menuData, init
   function change(patch) {
     setDraft((previous) => ({ ...previous, ...(typeof patch === 'function' ? patch(previous) : patch) }));
     setVariantPriceIssue(null);
+    setSaveError('');
   }
 
   function markTouched(event) {
@@ -372,18 +375,30 @@ export default function ProductForm({ dish, categories, products, menuData, init
   }
 
   function navigate(target) {
-    if (target === current || target < 0 || target > reviewStep) return;
+    if (saving || target === current || target < 0 || target > reviewStep) return;
     if (target > current && (uploads > 0 || !validateThrough(target))) return;
     setReached((previous) => Math.max(previous, target));
     setCurrent(target);
     focusStep(target);
   }
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
-    if (uploads > 0) return;
-    if (current < reviewStep) navigate(current + 1);
-    else if (validateThrough(steps.length)) onSave(product);
+    if (saving || uploads > 0) return;
+    if (current < reviewStep) {
+      navigate(current + 1);
+      return;
+    }
+    if (!validateThrough(steps.length)) return;
+    setSaving(true);
+    setSaveError('');
+    try {
+      await onSave(product);
+    } catch (error) {
+      setSaveError(error?.message || 'No se pudo guardar el producto. Intenta de nuevo.');
+    } finally {
+      setSaving(false);
+    }
   }
 
   function trackUpload(started) {
@@ -392,13 +407,14 @@ export default function ProductForm({ dish, categories, products, menuData, init
 
   return <>
     <form ref={form} className="pc-editor" noValidate onSubmit={submit} onBlurCapture={markTouched}>
-      <WizardProgress current={current} reached={reached} attempted={attempted} issues={issues} onSelect={navigate} busy={uploads > 0} />
+      <WizardProgress current={current} reached={reached} attempted={attempted} issues={issues} onSelect={navigate} uploading={uploads > 0} saving={saving} />
       <div className="pc-wizard-content">
         <WizardStep id="pc-type" index={0} current={current} issue={error(0, 'section')}>
-          <TypeSelection value={draft.type} onChange={(type) => change({ type })} />
+          <TypeSelection value={draft.type} allowedTypes={allowedTypes} onChange={(type) => change({ type })} />
         </WizardStep>
         {reached >= 1 && <WizardStep id="pc-general" index={1} current={current}>
-          <GeneralFields draft={draft} categories={categories} onChange={change} error={(name) => error(1, name)} onCreateCategory={() => setCategoryDialog(true)} />
+          <GeneralFields draft={draft} categories={categories} onChange={change} error={(name) => error(1, name)}
+            onCreateCategory={onSaveCategory ? () => setCategoryDialog(true) : undefined} />
         </WizardStep>}
         {reached >= 2 && <WizardStep id="pc-prices" index={2} current={current} issue={variantPriceIssue ? undefined : error(2, 'section')}>
           <PriceFields draft={draft} error={(name) => error(2, name)} onChange={change} />
@@ -415,15 +431,16 @@ export default function ProductForm({ dish, categories, products, menuData, init
           <ModifierRules draft={draft} onChange={change} showErrors={attempted.has(3)} />
         </WizardStep>}
         {current === reviewStep && <WizardStep id="pc-review" index={4} current={current}>
-          <ProductReview product={product} category={category} products={products} onEdit={navigate} onPreview={() => setPreview(true)} />
+          <ProductReview product={product} category={category} products={products} onEdit={navigate} onPreview={() => setPreview(true)} saving={saving} />
         </WizardStep>}
       </div>
       <footer className="pc-editor-footer">
-        <button type="button" className="rp-button rp-text-button pc-wizard-cancel" onClick={onCancel}>Cancelar</button>
+        {saveError && <p className="pc-step-error pc-save-error" role="alert"><CircleAlert size={17} aria-hidden="true" />{saveError}</p>}
+        <button type="button" className="rp-button rp-text-button pc-wizard-cancel" onClick={onCancel} disabled={saving}>Cancelar</button>
         <div className="pc-footer-actions">
-          {current > 0 && <button type="button" className="rp-button rp-secondary" onClick={() => navigate(current - 1)}><ArrowLeft size={17} aria-hidden="true" />Atrás</button>}
-          <button type="submit" className="rp-button rp-primary" disabled={uploads > 0}>
-            {uploads > 0 ? 'Procesando fotos…' : current === reviewStep
+          {current > 0 && <button type="button" className="rp-button rp-secondary" onClick={() => navigate(current - 1)} disabled={saving}><ArrowLeft size={17} aria-hidden="true" />Atrás</button>}
+          <button type="submit" className="rp-button rp-primary" disabled={saving || uploads > 0}>
+            {saving ? 'Guardando producto…' : uploads > 0 ? 'Procesando fotos…' : current === reviewStep
               ? <><Check size={17} aria-hidden="true" />{dish ? 'Guardar cambios' : 'Guardar producto'}</>
               : <>Continuar<ArrowRight size={17} aria-hidden="true" /></>}
           </button>

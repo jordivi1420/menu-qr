@@ -5,6 +5,7 @@ import { getCustomGalleryItems, useCustomGalleryImage } from './gallery-custom-t
 import { graphicTemplateMetadata } from './template-metadata.js'
 import './graphic-gallery.css'
 import { MenuLoading } from '../admin/LoadingSkeleton.jsx'
+import { useTenant } from '../saas/TenantContext.js'
 
 const GalleryPreview = lazy(() => import('./GraphicGalleryPreview.jsx'))
 const normalize = (text) => String(text || '').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es')
@@ -60,21 +61,41 @@ function galleryEntry(item) {
   }
 }
 
-const builtInItems = graphicTemplateMetadata.map(galleryEntry)
-
 function getFilterValue(item, field) {
   return field === 'color' ? item.colorFamily : item[field]
 }
 
 function Thumbnail({ src, width, height, priority = false, waiting = false }) {
+  const target = useRef(null)
+  const [loaded, setLoaded] = useState(null)
   const [failed, setFailed] = useState(false)
-  const unavailable = !src || failed
+  const stored = src?.startsWith('cv-storage:')
+  useEffect(() => {
+    if (!stored) return
+    let current = true
+    const load = () => import('../saas/media.js').then(({ hydrateMedia }) => hydrateMedia(src))
+      .then(value => { if (current) setLoaded({ src, value }) })
+    if (priority || !('IntersectionObserver' in window)) {
+      load()
+      return () => { current = false }
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return
+      observer.disconnect()
+      load()
+    }, { rootMargin: '140px' })
+    observer.observe(target.current)
+    return () => { current = false; observer.disconnect() }
+  }, [src, stored, priority])
+  const resolved = stored ? loaded?.src === src && loaded.value : src
+  const unavailable = !resolved || failed
+  waiting ||= stored && loaded?.src !== src
   return (
-    <span className="graphic-catalogue-card__paper" data-loading={(waiting || !unavailable) || undefined}
+    <span ref={target} className="graphic-catalogue-card__paper" data-loading={(waiting || !unavailable) || undefined}
       style={{ '--paper-ratio': width && height ? width / height : 0.76 }}>
       {unavailable ? !waiting && <LayoutTemplate size={23} strokeWidth={1.35} aria-hidden="true" /> :
         <img
-          src={src}
+          src={resolved}
           alt=""
           width={width}
           height={height}
@@ -115,7 +136,7 @@ function CustomThumbnail({ item, data, priority }) {
   )
 }
 
-const GalleryCard = memo(function GalleryCard({ item, customData, active, favorite, priority, compact, onOpen, onPreview, onFavorite }) {
+const GalleryCard = memo(function GalleryCard({ item, customData, active, activeLabel, favorite, priority, compact, onOpen, onPreview, onFavorite }) {
   return (
     <article className="graphic-catalogue-card" data-active={active || undefined}>
       <div className="graphic-catalogue-card__visual">
@@ -130,7 +151,7 @@ const GalleryCard = memo(function GalleryCard({ item, customData, active, favori
       </div>
       <div className="graphic-catalogue-card__copy">
         <h3 title={item.name}>{item.name}</h3>
-        {active && <span className="graphic-catalogue-card__status"><Check size={12} aria-hidden="true" /> Publicado</span>}
+        {active && <span className="graphic-catalogue-card__status"><Check size={12} aria-hidden="true" /> {activeLabel}</span>}
       </div>
       <div className="graphic-catalogue-card__tools">
         {!compact && <button className="graphic-catalogue-card__action graphic-catalogue-card__touch-preview" type="button"
@@ -139,7 +160,7 @@ const GalleryCard = memo(function GalleryCard({ item, customData, active, favori
         <button className="graphic-catalogue-card__action graphic-catalogue-card__favorite" type="button"
           aria-label={`Favorito: ${item.name}`} title={favorite ? 'Quitar de favoritos' : 'Guardar en favoritos'}
           aria-pressed={favorite} onClick={() => onFavorite(item.id)}><Star size={17} aria-hidden="true" /></button>
-        {!compact && <button className="graphic-catalogue-card__action graphic-catalogue-card__open" type="button"
+        {!compact && onOpen && <button className="graphic-catalogue-card__action graphic-catalogue-card__open" type="button"
           aria-label={`Abrir ${item.name} en el editor`} title="Editar plantilla"
           onClick={() => onOpen(item.id)}><Pencil size={16} aria-hidden="true" /></button>}
       </div>
@@ -161,6 +182,8 @@ function NewDesignCard({ onOpen }) {
 }
 
 export default function GraphicGallery({ data, onChoose, onOpenEditor, onApply, compact = false }) {
+  const tenant = useTenant()
+  const catalogue = tenant?.catalogue
   const [savedView] = useState(() => compact ? null : readPreference('sessionStorage', returnKey, null))
   const [query, setQuery] = useState(savedView?.query || '')
   const [filters, setFilters] = useState(() => ({ ...emptyFilters, ...savedView?.filters }))
@@ -175,8 +198,16 @@ export default function GraphicGallery({ data, onChoose, onOpenEditor, onApply, 
   const favoriteMatches = filters.favorites ? favorites : null
   const userGraphics = data.designEditor?.graphicTemplates
   const userBlocks = data.designEditor?.customTemplates
-  const items = useMemo(() => [...getCustomGalleryItems(userGraphics, userBlocks).map(galleryEntry), ...builtInItems],
-    [userGraphics, userBlocks])
+  const items = useMemo(() => {
+    const remote = new Map((catalogue || []).map(item => [item.id, item]))
+    const existing = graphicTemplateMetadata.flatMap(base => {
+      const publishedBase = remote.get(base.id)
+      if (publishedBase?.status === 'archived' || publishedBase?.versionId) return []
+      return [galleryEntry({ ...base, ...publishedBase, thumbnail: publishedBase?.thumbnail || base.thumbnail })]
+    })
+    const published = [...remote.values()].filter(item => item.status === 'published' && item.versionId).map(galleryEntry)
+    return [...getCustomGalleryItems(userGraphics, userBlocks).map(galleryEntry), ...published, ...existing]
+  }, [userGraphics, userBlocks, catalogue])
   const options = useMemo(() => Object.fromEntries(filterFields.map(([field]) => [
     field,
     [...new Set(items.map((item) => getFilterValue(item, field)).filter(Boolean))].sort((left, right) => left.localeCompare(right, 'es')),
@@ -203,7 +234,7 @@ export default function GraphicGallery({ data, onChoose, onOpenEditor, onApply, 
     } : null))
   const filtered = Boolean(query.trim() || Object.values(filters).some(Boolean))
   const actions = useRef(null)
-  actions.current = { onChoose, onOpenEditor, activeId, compact, query, filters, index, favorites }
+  actions.current = { onChoose, onOpenEditor, activeId, compact, query, filters, index, favorites, items }
 
   useLayoutEffect(() => {
     if (!restorePending.current) return
@@ -216,7 +247,7 @@ export default function GraphicGallery({ data, onChoose, onOpenEditor, onApply, 
     writePreference('localStorage', favoriteKey, [...favorites])
   }, [favorites])
 
-  const openEditor = useCallback((id, useRecipe = false) => {
+  const openEditor = useCallback(async (id, useRecipe = false) => {
     const view = actions.current
     if (!view.compact) {
       writePreference('sessionStorage', returnKey, {
@@ -224,7 +255,17 @@ export default function GraphicGallery({ data, onChoose, onOpenEditor, onApply, 
       })
     }
     if (!view.compact && id !== 'blank' && id === view.activeId && view.onOpenEditor && !useRecipe) view.onOpenEditor()
-    else view.onChoose(id)
+    else {
+      const remote = view.items.find(item => item.id === id && item.versionId)
+      if (remote && view.compact) {
+        try {
+          const { loadRemoteTemplate } = await import('../saas/catalogue.js')
+          const document = await loadRemoteTemplate(remote)
+          if (!document) throw new Error()
+          view.onChoose(id, document)
+        } catch { toast.error('No se pudo abrir esta plantilla.') }
+      } else view.onChoose?.(id)
+    }
   }, [])
 
   const toggleFavorite = useCallback((id) => {
@@ -283,14 +324,15 @@ export default function GraphicGallery({ data, onChoose, onOpenEditor, onApply, 
         <span role="status">{matching.length} {matching.length === 1 ? 'diseño' : 'diseños'}{filtered ? ` de ${items.length}` : ''}</span>
         {filtered && <button type="button" className="graphic-catalogue__clear" onClick={clearFilters}>Limpiar filtros</button>}
         {!compact && !activeOnPage && (activeItem || activeDocument) && <button type="button" className="graphic-catalogue__active" onClick={() => setPreviewId(activeId)}>
-          <Check size={14} aria-hidden="true" /> Publicado <span>{activeItem?.name || activeDocument?.name || 'Mi carta'}</span>
+          <Check size={14} aria-hidden="true" /> {tenant ? 'Borrador' : 'Publicado'} <span>{activeItem?.name || activeDocument?.name || 'Mi carta'}</span>
         </button>}
       </div>
       {visible.length > 0 ? <div className="graphic-catalogue__grid">
-        {!filtered && index === 0 && <NewDesignCard onOpen={openEditor} />}
+        {!filtered && index === 0 && onChoose && <NewDesignCard onOpen={openEditor} />}
         {visible.map((item, position) => <GalleryCard key={item.id} item={item} customData={item.custom ? data : undefined}
-          active={!compact && item.id === activeId} favorite={favorites.has(item.id)} priority={position < (compact ? 2 : 4)}
-          compact={compact} onOpen={openEditor} onPreview={setPreviewId} onFavorite={toggleFavorite} />)}
+          active={!compact && item.id === activeId} activeLabel={tenant ? 'Borrador' : 'Publicado'}
+          favorite={favorites.has(item.id)} priority={position < (compact ? 2 : 4)}
+          compact={compact} onOpen={onChoose ? openEditor : undefined} onPreview={setPreviewId} onFavorite={toggleFavorite} />)}
       </div> : <div className="graphic-catalogue__empty">
         <LayoutTemplate size={25} aria-hidden="true" />
         <h3>{filters.favorites && !favorites.size ? 'Todavía no tienes favoritos' : 'No encontramos diseños'}</h3>
@@ -303,7 +345,8 @@ export default function GraphicGallery({ data, onChoose, onOpenEditor, onApply, 
       </nav>}
       {previewItem && <Suspense fallback={<div className="graphic-catalogue__preview-loading"><MenuLoading label="Abriendo vista previa" compact /></div>}>
         <GalleryPreview key={previewItem.id} item={previewItem} data={data} active={previewItem.id === activeId}
-          onCustomize={(useRecipe) => openEditor(previewItem.id, useRecipe)} onApply={onApply} onClose={() => setPreviewId(null)} />
+          draftOnly={Boolean(tenant)} onCustomize={onChoose ? (useRecipe) => openEditor(previewItem.id, useRecipe) : undefined}
+          onApply={onApply} onClose={() => setPreviewId(null)} />
       </Suspense>}
     </div>
   )

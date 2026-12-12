@@ -154,7 +154,7 @@ function ProductCard({ entry, checked, isInspected, onCheck, onInspect, onToggle
 }
 
 export default function ProductInventory({
-  dishes, categories, mode = 'products', initialAvailability = '', query, onQueryChange, view, onViewChange,
+  dishes, categories, mode = 'products', visibleTypes, initialAvailability = '', query, onQueryChange, view, onViewChange,
   selectedId, onSelect, onEdit, onDelete, onToggle, onBulkAvailability, onQuickPrice, onCreate,
 }) {
   const [localQuery, setLocalQuery] = useState('');
@@ -173,9 +173,9 @@ export default function ProductInventory({
   const grid = (view ?? localView) === 'grid';
   const setView = onViewChange ?? setLocalView;
   const campaigns = mode === 'campaigns';
-  const modeProducts = campaigns ? dishes.filter(({ type }) => type === 'combo' || type === 'promotion') : dishes;
+  const modeProducts = dishes.filter(({ type }) => (!campaigns || type === 'combo' || type === 'promotion') && (!visibleTypes || visibleTypes.includes(type || 'simple')));
   const categoryNames = new Map(categories.map(({ id, name }) => [id, name]));
-  const typeList = Object.entries(kinds).filter(([key]) => !campaigns || key === 'combo' || key === 'promotion');
+  const typeList = Object.entries(kinds).filter(([key]) => (!campaigns || key === 'combo' || key === 'promotion') && (!visibleTypes || visibleTypes.includes(key)));
   const searchValue = searchKey(search);
   const now = new Date();
   const activeType = typeList.some(([key]) => key === type) ? type : '';
@@ -270,7 +270,7 @@ export default function ProductInventory({
   ];
   return <section className="pi-inventory" aria-label={campaigns ? 'Inventario de combos y promociones' : 'Inventario de productos'}>
     {campaigns && <div className="pi-campaign-actions">
-      <button type="button" className="rp-button rp-secondary" onClick={() => onCreate('combo')}><Boxes size={17} aria-hidden="true" />Nuevo combo</button>
+      {(!visibleTypes || visibleTypes.includes('combo')) && <button type="button" className="rp-button rp-secondary" onClick={() => onCreate('combo')}><Boxes size={17} aria-hidden="true" />Nuevo combo</button>}
       <button type="button" className="rp-button rp-primary" onClick={() => onCreate('promotion')}><BadgePercent size={17} aria-hidden="true" />Nueva promoción</button>
     </div>}
     <div className="pi-shell">

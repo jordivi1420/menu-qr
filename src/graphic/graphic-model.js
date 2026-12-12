@@ -5,6 +5,7 @@ import { createDesign, getCustomTemplates, getPublishedDesign, isDesignDocument 
 import { migrateDesign } from './graphic-migrate.js'
 import { GRAPHIC_COLLECTION } from './graphic-collection.js'
 import { extendCollectionDocument } from './graphic-collection-kit.js'
+import { reflowGraphicCatalogue } from './graphic-catalogue.js'
 
 
 export const DEVICE_WIDTHS = { desktop: 1000, tablet: 768, mobile: 360 }
@@ -108,6 +109,7 @@ const legacyGraphics = TEMPLATES.map((template) => ({
   color: template.background, orientation: 'Vertical', description: template.description,
   create: (data) => migrateDesign(createDesign(template), data, template.name),
 }))
+const stockGraphics = new Map([...GRAPHIC_COLLECTION, ...legacyGraphics].map(template => [template.id, template]))
 
 export function getGraphicTemplates(data) {
   const custom = getCustomGraphics(data).map((record) => {
@@ -128,15 +130,22 @@ export function getGraphicTemplates(data) {
 
 export function createGraphicTemplate(data, id) {
   if (id === 'blank') return blankGraphicDocument()
+  const remote = data.remoteDefinitions?.[id]
+  if (isGraphicDocument(remote)) return { ...remote, catalogSnapshot: data.dishes.map(dish => dish.id) }
   const template = getGraphicTemplates(data).find((item) => item.id === id)
   if (!template) return null
   const result = template.create(data)
   return { ...result, catalogSnapshot: result.catalogSnapshot ?? data.dishes.map(({ id: dishId }) => dishId) }
 }
 
+export function syncGraphicCatalogue(document, data) {
+  const create = stockGraphics.get(document.templateId)?.create
+  return extendCollectionDocument(reflowGraphicCatalogue(document, data, create), data)
+}
+
 export function currentGraphic(data, { draft = true } = {}) {
-  if (draft && isGraphicDocument(data.designEditor?.graphicDraft)) return extendCollectionDocument(data.designEditor.graphicDraft, data)
-  if (isGraphicDocument(data.design?.graphicDocument)) return extendCollectionDocument(data.design.graphicDocument, data)
+  if (draft && isGraphicDocument(data.designEditor?.graphicDraft)) return syncGraphicCatalogue(data.designEditor.graphicDraft, data)
+  if (isGraphicDocument(data.design?.graphicDocument)) return syncGraphicCatalogue(data.design.graphicDocument, data)
   const legacy = draft && isDesignDocument(data.designEditor?.draft) ? data.designEditor.draft : getPublishedDesign(data)
   const name = TEMPLATES.find(({ id }) => id === legacy.templateId)?.name || data.restaurant.name
   const custom = getCustomTemplates(data).find(({ id }) => id === legacy.originId)

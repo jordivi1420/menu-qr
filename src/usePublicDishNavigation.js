@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { MENU_PATH } from './menu-data.js'
 
 const stateKey = 'cartavivaDishView'
 
 export function isPublicMenuPage() {
   return typeof window !== 'undefined' && window.top === window
-    && window.location.pathname.replace(/\/+$/, '') === MENU_PATH
+    && /^\/menu\/[a-z0-9-]+(?:\/checkout)?\/?$/.test(window.location.pathname)
 }
 
 function readEntry(state) {
@@ -14,7 +13,7 @@ function readEntry(state) {
 }
 
 function detailHeading(element) {
-  return element?.querySelector('[data-menu-detail-heading]')
+  return element?.querySelector('[data-menu-detail-heading], .order-checkout h1')
 }
 
 export function menuScroller(element) {
@@ -42,13 +41,15 @@ function showDetail(element, reduced) {
   scrollWithinMenu(element, { behavior: reduced || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
 }
 
-export function usePublicDishNavigation(inline, dishes, reduced = false, useHistory = inline && isPublicMenuPage()) {
+export function usePublicDishNavigation(inline, dishes, reduced = false, checkoutOpen = false) {
+  const useHistory = inline && isPublicMenuPage()
   const initial = useHistory ? readEntry(window.history.state) : null
   const [dishId, setDishId] = useState(() => initial?.id ?? null)
   const detailRef = useRef(null)
   const previous = useRef(initial ? { x: initial.x, y: initial.y, opener: null } : null)
   const restored = useRef(false)
   const shown = useRef(null)
+  const wasCheckout = useRef(checkoutOpen)
   const pressedBack = useRef(false)
   const current = useRef(dishId)
   const dishExists = !dishId || dishes.some(({ id }) => id === dishId)
@@ -121,6 +122,18 @@ export function usePublicDishNavigation(inline, dishes, reduced = false, useHist
 
   useLayoutEffect(() => {
     if (!inline) return
+    const returningFromCheckout = wasCheckout.current && !checkoutOpen
+    wasCheckout.current = checkoutOpen
+    if (checkoutOpen) {
+      shown.current = null
+      return
+    }
+    if (returningFromCheckout && useHistory && dishId && !readEntry(window.history.state)) {
+      current.current = null
+      restored.current = true
+      setDishId(null)
+      return
+    }
     if (dishId && !dishExists) {
       if (useHistory) {
         const next = { ...window.history.state }
@@ -149,16 +162,16 @@ export function usePublicDishNavigation(inline, dishes, reduced = false, useHist
       const viewport = scroller || window
       viewport.scrollTo({ left: x, top: y, behavior: 'instant' })
     }
-  }, [dishExists, dishId, inline, reduced, useHistory])
+  }, [checkoutOpen, dishExists, dishId, inline, reduced, useHistory])
 
   function handleCoverLink(event) {
-    if (!inline || !current.current || event.defaultPrevented) return
+    if (!inline || (!checkoutOpen && !current.current) || event.defaultPrevented) return
     const link = event.target.closest?.('a[href^="#"]')
     if (!link) return
     const anchor = document.getElementById(link.getAttribute('href').slice(1))
     if (!anchor?.closest('[data-menu-index][hidden]')) return
     event.preventDefault()
-    showDetail(detailRef.current, reduced)
+    showDetail(checkoutOpen ? event.currentTarget.querySelector('[data-menu-checkout]') : detailRef.current, reduced)
   }
 
   return { dishId, detailRef, openDish, closeDish, handleCoverLink }

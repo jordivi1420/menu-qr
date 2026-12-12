@@ -12,8 +12,7 @@ import { usePublicDishNavigation } from '../usePublicDishNavigation.js'
 import { CanvasElement } from './CanvasElement.jsx'
 import { GraphicDishTargets } from './GraphicDishTargets.jsx'
 import { graphicFont } from './graphic-fonts.js'
-import { extendCollectionDocument } from './graphic-collection-kit.js'
-import { resolveGraphicPage } from './graphic-model.js'
+import { resolveGraphicPage, syncGraphicCatalogue } from './graphic-model.js'
 import { graphicPageStyle } from './graphic-media.js'
 import { getGraphicCover } from './graphic-sections.js'
 import './graphic-menu.css'
@@ -99,27 +98,35 @@ function ReadingMenu({ data, dishes, title, onDishOpen, photos }) {
   )
 }
 
-export default function GraphicMenu({ data: catalog, document: source, device, preview = false }) {
+export default function GraphicMenu({ data: catalog, document: source, device, preview = false, checkoutContent, cartBar }) {
   const { data, now } = usePublicCatalog(catalog)
-  const document = useMemo(() => extendCollectionDocument(source, data), [source, data])
+  const document = useMemo(() => syncGraphicCatalogue(source, catalog), [source, catalog])
   const host = useRef(null)
   const [width, setWidth] = useState(typeof window === 'undefined' ? 1000 : window.innerWidth)
   const [reading, setReading] = useState(false)
   const viewport = device || (width < 580 ? 'mobile' : width < 900 ? 'tablet' : 'desktop')
   const graphicAppearance = document.appearance || {}
   const motion = resolveMenuMotion(document.motion, document.templateId)
-  const navigation = usePublicDishNavigation(true, data.dishes, motion.preset === 'none')
+  const checkoutOpen = Boolean(checkoutContent)
+  const navigation = usePublicDishNavigation(true, data.dishes, motion.preset === 'none', checkoutOpen)
+  const pages = useMemo(() => document.pages.map((page) => resolveGraphicPage(page, viewport, document.mode)), [document.pages, viewport, document.mode])
+  const firstPage = pages[0]
   const theme = resolveMenuTheme(data, document.templateId, graphicAppearance, {
     ...graphicAppearance,
-    background: document.pages[0]?.background || graphicAppearance.background,
+    background: firstPage?.background || graphicAppearance.background,
   })
-  const pages = useMemo(() => document.pages.map((page) => resolveGraphicPage(page, viewport, document.mode)), [document.pages, viewport, document.mode])
+  const coverFont = checkoutOpen && firstPage?.objects.find(({ binding, hidden }) => !hidden
+    && binding?.kind === 'restaurant' && binding.field === 'name')?.style?.font
   const activeDish = data.dishes.find((dish) => dish.id === navigation.dishId)
-  const detailOpen = Boolean(activeDish)
-  const hasCatalog = pages.some(({ objects }) => objects.some(({ type, props, hidden }) => type === 'catalog' && !props?.categoryId && !hidden))
+  const detailOpen = checkoutOpen || Boolean(activeDish)
   const known = new Set(document.catalogSnapshot || [])
-  for (const page of pages) for (const object of page.objects) if (object.binding?.kind === 'dish') known.add(object.binding.id)
-  const supplemental = document.catalogSnapshot && !hasCatalog ? data.dishes.filter(({ id }) => !known.has(id)) : []
+  const catalogCategories = new Set()
+  for (const { objects } of pages) for (const { binding, type, props, hidden } of objects) {
+    if (binding?.kind === 'dish') known.add(binding.id)
+    if (type === 'catalog' && !hidden) catalogCategories.add(props?.categoryId ?? '')
+  }
+  const supplemental = document.catalogSnapshot && !catalogCategories.has('')
+    ? data.dishes.filter(({ id, categoryId }) => !known.has(id) && !catalogCategories.has(categoryId)) : []
   const readingSwitch = !preview && viewport === 'mobile' && document.mode === 'free' && document.pages.some((page) => page.width > 500 && !page.variants?.mobile)
   const textList = reading && readingSwitch
   const dishIds = new Set(data.dishes.map(({ id }) => id))
@@ -159,7 +166,11 @@ export default function GraphicMenu({ data: catalog, document: source, device, p
         {readingSwitch && textList && <div data-menu-index hidden={detailOpen}>
           <ReadingMenu data={data} dishes={data.dishes} title={data.restaurant.name} onDishOpen={navigation.openDish} photos={theme.settings.showPhotos} />
         </div>}
-        <main className="graph-menu__pages" aria-label={`Carta de ${data.restaurant.name}`} data-menu-index hidden={textList && !detailOpen}>
+        <main className="graph-menu__pages" aria-label={`Carta de ${data.restaurant.name}`} data-menu-index hidden={textList && !detailOpen}
+          style={checkoutOpen && firstPage ? {
+            '--order-cover-width': `${firstPage.width}px`,
+            '--order-display': coverFont ? graphicFont(coverFont) : undefined,
+          } : undefined}>
           {pages.length > 1 && <nav className="graph-menu__pages-nav" aria-label="Páginas de la carta"
             inert={detailOpen || undefined} aria-hidden={detailOpen || undefined} style={{ visibility: detailOpen ? 'hidden' : undefined }}>
             {pages.map(({ id, name }, index) => <a href={`#grafico-${id}`} key={id}>{name || `Página ${index + 1}`}</a>)}
@@ -172,8 +183,9 @@ export default function GraphicMenu({ data: catalog, document: source, device, p
           {supplemental.length > 0 && <div data-menu-index hidden={detailOpen}>
             <ReadingMenu data={data} dishes={supplemental} title="Más de la carta" onDishOpen={navigation.openDish} photos={theme.settings.showPhotos} />
           </div>}
-          {detailOpen && detail}
+          {checkoutContent || detail}
         </main>
+        {cartBar}
       </div>
     </InlineMenuDetails.Provider>
   )

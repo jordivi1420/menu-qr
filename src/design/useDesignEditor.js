@@ -3,6 +3,8 @@ import { useMemo, useRef, useState } from 'react'
 import { notifyAdmin } from '../admin/admin-activity.js'
 import { newId } from '../menu-data.js'
 import { TEMPLATES } from '../template-registry.js'
+import { useTenant } from '../saas/TenantContext.js'
+import { samePublicDesign } from '../saas/publication-design.js'
 import { BLOCKS } from './block-registry.js'
 import {
   createDesign, getCustomTemplates, getDraftDesign, getOriginalDesign, getPublishedDesign,
@@ -13,12 +15,14 @@ const HISTORY_LIMIT = 60
 const persistenceError = 'No se pudo guardar el diseño en este navegador. Revisa el espacio disponible o prueba una imagen más pequeña.'
 
 export function useDesignEditor(data, updateData) {
+  const tenant = useTenant()
   const [document, setDocument] = useState(() => getDraftDesign(data))
   const [selectedId, setSelectedId] = useState(null)
   const history = useRef({ past: [], future: [] })
   const current = useRef(document)
   const published = useMemo(() => getPublishedDesign(data), [data.design, data.restaurant.color])
-  const dirty = Boolean(data.design?.graphicDocument) || !sameDesign(document, published)
+  const dirty = Boolean(data.design?.graphicDocument) || !samePublicDesign({ document }, { document: published })
+  const canPublish = tenant ? tenant.canPublish && (dirty || tenant.needsPublication) : dirty
 
   function writeDraft(next, message) {
     if (!updateData((latest) => storeDraft(latest, next))) {
@@ -141,10 +145,14 @@ export function useDesignEditor(data, updateData) {
     return true
   }
 
-  function publish() {
+  async function publish() {
     if (!updateData((latest) => publishDocument(latest, current.current))) {
       notifyToast({ type: 'error', text: persistenceError })
       return false
+    }
+    if (tenant) {
+      try { await tenant.publish() }
+      catch (error) { notifyToast({ type: 'error', text: error.message }); return false }
     }
     notifyToast({ type: 'success', text: 'Diseño publicado. La carta ya muestra los cambios.' })
     notifyAdmin('Se publicó el diseño de la carta digital.')
@@ -176,6 +184,6 @@ export function useDesignEditor(data, updateData) {
     saveDraft: () => writeDraft(current.current, 'Borrador guardado.'),
     restoreOriginal: () => commit(getOriginalDesign(data, current.current), 'Diseño original restaurado en el borrador.'),
     restorePublished: () => commit(getPublishedDesign(data), 'Versión publicada restaurada en el borrador.'),
-    publish, saveCustom, dirty,
+    publish, saveCustom, dirty, canPublish,
   }
 }

@@ -239,7 +239,7 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
       <div className="ge-top-actions">
         <Action className="ge-top-save" icon={Save} aria-label="Guardar borrador" title="Guardar borrador" onClick={editor.saveDraft}><span>Guardar borrador</span></Action>
         <button ref={previewButton} type="button" className="ge-button ge-top-preview" aria-pressed={preview} onClick={() => showPreview(!preview)}><Eye size={18} aria-hidden="true" />{preview ? 'Volver a editar' : 'Vista previa'}</button>
-        <Action className="ge-top-publish" icon={Send} aria-label="Publicar carta" onClick={() => ask('publish')}><span>Publicar</span></Action>
+        {editor.canPublish && <Action className="ge-top-publish" icon={Send} aria-label="Publicar carta" onClick={() => ask('publish')}><span>Publicar</span></Action>}
         <details className="ge-more" ref={more}>
           <summary className="ge-icon" aria-label="Más acciones" title="Más acciones"><Ellipsis size={21} aria-hidden="true" /></summary>
           <div className="ge-more-menu">
@@ -265,7 +265,7 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
         <section className="ge-library" aria-labelledby="ge-library-heading">
           <header className="ge-panel-heading"><h2 id="ge-library-heading">{currentTool.name}</h2>{tool === 'templates' && <IconAction icon={Plus} label="Lienzo en blanco" onClick={() => { if (editor.chooseTemplate('blank')) setPane('canvas'); }} />}</header>
           <div className="ge-library-body" key={tool}>
-            {tool === 'templates' && <GraphicGallery data={data} compact onChoose={(id) => { if (editor.chooseTemplate(id)) setPane('canvas'); }} />}
+            {tool === 'templates' && <GraphicGallery data={data} compact onChoose={(id, remote) => { if (editor.chooseTemplate(id, remote)) setPane('canvas'); }} />}
             {tool === 'elements' && <ElementsLibrary data={data} insert={insert} />}
             {tool === 'text' && <ElementsLibrary data={data} insert={insert} onlyText />}
             {tool === 'photos' && <ImagesLibrary data={data} editor={editor} insert={insert} />}

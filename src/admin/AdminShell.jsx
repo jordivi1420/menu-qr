@@ -2,7 +2,7 @@ import { toast } from '../ui/toast-store.js'
 import { useEffect, useId, useRef, useState } from 'react'
 import {
   ArrowUpRight, BadgePercent, Bell, ChevronDown, ChevronRight, Layers3, LayoutDashboard, Maximize, Menu, Minimize,
-  Moon, Palette, PanelsTopLeft, PenTool, QrCode, Search, Settings2, Store, Sun, Utensils, X,
+  ClipboardList, LogOut, Moon, Palette, PanelsTopLeft, PenTool, QrCode, ReceiptText, Search, Settings2, Store, Sun, Utensils, X,
 } from 'lucide-react'
 import { DESIGN_EDITOR_PATH } from '../app-routes.js'
 import { MENU_PATH } from '../menu-data.js'
@@ -13,6 +13,8 @@ import DataTable, { TableStatus } from './DataTable.jsx'
 import './admin-shell.css'
 import useAdminPreference from './useAdminPreference.js'
 import { SidebarPreferenceContext } from './sidebar-preference.js'
+import { useTenant } from '../saas/TenantContext.js'
+import { canOpenSection } from '../saas/permissions.js'
 
 const themeKey = 'cartaviva:admin:theme'
 const readKey = 'cartaviva:admin:activity-read'
@@ -36,6 +38,7 @@ function savePreference(key, value) {
 
 const navigation = [
   { name: 'General', items: [{ id: 'overview', title: 'Resumen', icon: LayoutDashboard }] },
+  { name: 'Operación', items: [{ id: 'orders', title: 'Pedidos', icon: ClipboardList }] },
   { name: 'Catálogo', items: [
     { id: 'dishes', title: 'Productos', icon: Utensils },
     { id: 'categories', title: 'Categorías', icon: Layers3 },
@@ -50,6 +53,7 @@ const navigation = [
     { id: 'restaurant', title: 'Información del restaurante', icon: Store },
     { id: 'qr', title: 'Carta digital y QR', icon: QrCode },
     { id: 'settings', title: 'Configuración', icon: Settings2 },
+    { id: 'subscription', title: 'Mi suscripción', icon: ReceiptText },
   ] },
 ]
 
@@ -70,13 +74,17 @@ function sectionClick(event, action) {
 }
 
 function NavContents({ section, onNavigate, onTip, onScroll }) {
+  const tenant = useTenant()
+  const allowed = id => tenant ? id === 'design-editor' ? tenant.entitlements.modules.has('editor')
+    : canOpenSection(id, tenant.entitlements.modules) : !['subscription', 'orders'].includes(id)
   function revealTip(event, title) {
     const { right, top, height } = event.currentTarget.getBoundingClientRect()
     onTip?.({ title, left: right + 11, top: top + height / 2 })
   }
 
   return <nav className="admin-nav" aria-label="Navegación del panel" onScroll={onScroll}>
-    {navigation.map(({ name, items }) => <div className="admin-nav-group" key={name} role="group" aria-label={name}>
+    {navigation.map(({ name, items }) => ({ name, items: items.filter(({ id }) => allowed(id)) })).filter(({ items }) => items.length)
+      .map(({ name, items }) => <div className="admin-nav-group" key={name} role="group" aria-label={name}>
       <span className="admin-nav-label" aria-hidden="true">{name}</span>
       {items.map(({ id, icon: Icon, title, href }) => <a key={id} className="admin-nav-link" href={href || panelHref(id)}
         aria-current={section === id ? 'page' : undefined} aria-label={title}
@@ -188,6 +196,8 @@ function ThemeButton({ theme, onToggle, compact = false }) {
 }
 
 function RestaurantProfile({ restaurant, theme, onTheme, fullscreen, supported, onFullscreen, onNavigate, workspace }) {
+  const tenant = useTenant()
+  const allowed = id => !tenant || canOpenSection(id, tenant.entitlements.modules)
   const id = useId()
   const popover = useRef(null)
 
@@ -205,19 +215,22 @@ function RestaurantProfile({ restaurant, theme, onTheme, fullscreen, supported, 
     <section className="admin-header-popover admin-profile" id={id} ref={popover} popover="auto" aria-label="Identidad del restaurante">
       <RestaurantIdentity restaurant={restaurant} />
       <div className="admin-profile-links">
-        <a className="admin-profile-action" href={panelHref('restaurant')} onClick={(event) => choose(event, 'restaurant')}><Store size={17} aria-hidden="true" />Información del restaurante</a>
-        <a className="admin-profile-action" href={panelHref('qr')} onClick={(event) => choose(event, 'qr')}><QrCode size={17} aria-hidden="true" />Carta digital y QR</a>
+        {allowed('restaurant') && <a className="admin-profile-action" href={panelHref('restaurant')} onClick={(event) => choose(event, 'restaurant')}><Store size={17} aria-hidden="true" />Información del restaurante</a>}
+        {allowed('qr') && <a className="admin-profile-action" href={panelHref('qr')} onClick={(event) => choose(event, 'qr')}><QrCode size={17} aria-hidden="true" />Carta digital y QR</a>}
+        {tenant && <button className="admin-profile-action" type="button" onClick={tenant.signOut}><LogOut size={17} aria-hidden="true" />Cerrar sesión</button>}
       </div>
       <div className="admin-profile-mobile-tools">
         <ThemeButton theme={theme} onToggle={onTheme} compact />
         <FullscreenButton fullscreen={fullscreen} supported={supported} onToggle={onFullscreen} workspace={workspace} compact />
-        <a className="admin-profile-action" href={panelHref('settings')} onClick={(event) => choose(event, 'settings')}><Settings2 size={17} aria-hidden="true" />Configuración</a>
+        {allowed('settings') && <a className="admin-profile-action" href={panelHref('settings')} onClick={(event) => choose(event, 'settings')}><Settings2 size={17} aria-hidden="true" />Configuración</a>}
       </div>
     </section>
   </>
 }
 
 export default function AdminShell({ restaurant, section, editing, query, onQueryChange, onSearch, onNavigate, activity = [], workspace = false, children }) {
+  const tenant = useTenant()
+  const searchAllowed = !tenant || tenant.entitlements.modules.has('products')
   // Only the shell (and the settings consumer) subscribes to this preference.
   const [collapsed, setCollapsed] = useAdminPreference(
     workspace ? 'cartaviva:editor:sidebar-collapsed' : 'menuqr:sidebar:collapsed', workspace, [true, false],
@@ -275,7 +288,7 @@ export default function AdminShell({ restaurant, section, editing, query, onQuer
   }, [])
 
   useEffect(() => {
-    if (editing) return
+    if (editing || !searchAllowed) return
     function focusSearch(event) {
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k' || drawer.current?.open || document.querySelector('dialog[open]:not(.admin-search-dialog)')) return
       event.preventDefault()
@@ -284,7 +297,7 @@ export default function AdminShell({ restaurant, section, editing, query, onQuer
     }
     document.addEventListener('keydown', focusSearch)
     return () => document.removeEventListener('keydown', focusSearch)
-  }, [editing])
+  }, [editing, searchAllowed])
 
   function toggleTheme() {
     const nextTheme = theme === 'dark' ? 'light' : 'dark'
@@ -325,21 +338,21 @@ export default function AdminShell({ restaurant, section, editing, query, onQuer
             {editing && <><ChevronRight size={14} aria-hidden="true" /><span>Edición</span></>}
           </div>
           <span className="admin-mobile-brand"><HomeBrand /></span>
-          {!editing && <SearchForm inputRef={searchInput} {...searchProps} />}
+          {!editing && searchAllowed && <SearchForm inputRef={searchInput} {...searchProps} />}
         </div>
         <div className="admin-topbar-actions">
-          {!editing && <button ref={searchTrigger} className="admin-top-icon admin-search-open" type="button" aria-label="Buscar en el catálogo"
+          {!editing && searchAllowed && <button ref={searchTrigger} className="admin-top-icon admin-search-open" type="button" aria-label="Buscar en el catálogo"
             title="Buscar en el catálogo" aria-haspopup="dialog" onClick={openCompactSearch}><Search size={19} strokeWidth={1.85} aria-hidden="true" /></button>}
-          <a className="admin-top-icon admin-public-link" href={MENU_PATH} aria-label="Ver carta" title="Ver carta">
+          <a className="admin-top-icon admin-public-link" href={tenant?.menuPath || MENU_PATH} aria-label="Ver carta" title="Ver carta">
             <span className="admin-public-full-label">Ver carta</span><span className="admin-public-short-label">Carta</span><ArrowUpRight size={16} aria-hidden="true" />
           </a>
           <ThemeButton theme={theme} onToggle={toggleTheme} />
           <FullscreenButton fullscreen={fullscreen} supported={fullscreenSupported} onToggle={toggleFullscreen} workspace={workspace} />
-          <Notifications activity={activity} />
-          <a className="admin-top-icon admin-desktop-tool" href={panelHref('settings')} aria-label="Configuración" title="Configuración"
+          {!tenant && <Notifications activity={activity} />}
+          {(!tenant || tenant.entitlements.modules.size > 0) && <a className="admin-top-icon admin-desktop-tool" href={panelHref('settings')} aria-label="Configuración" title="Configuración"
             aria-current={section === 'settings' ? 'page' : undefined} onClick={(event) => sectionClick(event, () => onNavigate('settings'))}>
             <Settings2 size={19} strokeWidth={1.8} aria-hidden="true" />
-          </a>
+          </a>}
           <span className="admin-toolbar-divider" aria-hidden="true" />
           <RestaurantProfile restaurant={restaurant} theme={theme} onTheme={toggleTheme} fullscreen={fullscreen}
             supported={fullscreenSupported} onFullscreen={toggleFullscreen} onNavigate={onNavigate} workspace={workspace} />

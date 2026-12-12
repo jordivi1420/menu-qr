@@ -7,6 +7,7 @@ import {
 import { getAnalyticsEvents, subscribeAnalytics } from '../analytics/events.js'
 import { ANALYTICS_PERIODS, buildAnalyticsReport, downloadAnalyticsCsv } from '../analytics/report.js'
 import { MENU_PATH } from '../menu-data.js'
+import { useTenant } from '../saas/TenantContext.js'
 import DataTable, { TableStatus } from './DataTable.jsx'
 import './analytics-overview.css'
 import { ChartsSkeleton } from './LoadingSkeleton.jsx'
@@ -111,13 +112,14 @@ function Ranking({ ranking }) {
 }
 
 export default function AnalyticsOverview({ data, heading, children }) {
+  const menuPath = useTenant()?.menuPath || MENU_PATH
   const [period, setPeriod] = useState('7d')
   const [clock, setClock] = useState(Date.now)
   const events = useSyncExternalStore(subscribeAnalytics, getAnalyticsEvents)
-  const hasActivity = events.some(({ restaurantId }) => restaurantId === MENU_PATH)
+  const hasActivity = events.some(({ restaurantId }) => restaurantId === menuPath)
   const report = useMemo(() => buildAnalyticsReport(events, {
-    period, now: new Date(Math.max(clock, Date.now())), restaurantId: MENU_PATH, products: data.dishes, categories: data.categories,
-  }), [events, period, clock, data.dishes, data.categories])
+    period, now: new Date(Math.max(clock, Date.now())), restaurantId: menuPath, products: data.dishes, categories: data.categories,
+  }), [events, period, clock, data.dishes, data.categories, menuPath])
 
   useEffect(() => {
     const id = window.setInterval(() => setClock(Date.now()), 60000)
@@ -145,7 +147,7 @@ export default function AnalyticsOverview({ data, heading, children }) {
     </div>
     {!hasActivity && <aside className="analytics-first-visit">
       <p>Abre la carta en este navegador para registrar la primera visita.</p>
-      <a href={MENU_PATH} target="_blank" rel="noopener" aria-label="Abrir la carta en otra pestaña">Abrir carta <ArrowUpRight size={15} aria-hidden="true" /></a>
+      <a href={menuPath} target="_blank" rel="noopener" aria-label="Abrir la carta en otra pestaña">Abrir carta <ArrowUpRight size={15} aria-hidden="true" /></a>
     </aside>}
     <Suspense fallback={<ChartsSkeleton />}>
       <AnalyticsChartGrid report={report} ranking={<Ranking ranking={report.ranking} />} />

@@ -270,17 +270,18 @@ function continuation(data, device, appearance) {
 }
 
 function collectionContinuationPages(items, appearance, offset) {
-  const base = appearance.background
-  return items.map((pageData, index) => collectionPage(
+  return items.map((pageData, index) => renderCollectionContinuation(pageData, appearance,
     `coleccion-${index + offset + 1}`,
     `Carta · ${index + offset + 1}`,
-    base,
-    (device) => continuation(pageData, device, appearance),
   ))
 }
 
+export function renderCollectionContinuation(data, appearance, id, name) {
+  return collectionPage(id, name, appearance.background, device => continuation(data, device, appearance))
+}
+
 export function collectionDocument(id, name, appearance, data, layout) {
-  const [first, ...rest] = paginateCollection(data)
+  const [first, ...rest] = data.layoutSinglePage ? [data] : paginateCollection(data)
   const palette = { ...appearance, font: appearance.font || appearance.display || 'dm-sans', showPhotos: true, showDescriptions: true }
   return {
     version: 2, templateId: id, name, mode: 'free', appearance: palette, collectionPages: true,
@@ -294,12 +295,17 @@ export function collectionDocument(id, name, appearance, data, layout) {
 export function extendCollectionDocument(document, data) {
   if (!document.collectionPages || !Array.isArray(document.catalogSnapshot)) return document
   const represented = new Set(document.catalogSnapshot)
+  const catalogues = new Set()
   for (const page of document.pages) {
     for (const board of [page, ...Object.values(page.variants || {})]) {
-      for (const { binding } of board.objects) if (binding?.kind === 'dish') represented.add(binding.id)
+      for (const { binding, type, props, hidden } of board.objects) {
+        if (binding?.kind === 'dish') represented.add(binding.id)
+        if (type === 'catalog' && !hidden) catalogues.add(props?.categoryId || '')
+      }
     }
   }
-  const dishes = data.dishes.filter(({ id }) => !represented.has(id))
+  if (catalogues.has('')) return document
+  const dishes = data.dishes.filter(({ id, categoryId }) => !represented.has(id) && !catalogues.has(categoryId))
   if (!dishes.length) return document
   const categoryIds = new Set(dishes.map(({ categoryId }) => categoryId))
   const categories = data.categories.filter(({ id }) => categoryIds.has(id))

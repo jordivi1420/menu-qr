@@ -17,11 +17,17 @@ import ProductInspector from './products/ProductInspector.jsx'
 import ProductInventory from './products/ProductInventory.jsx'
 import './admin/admin-tokens.css'
 import './restaurant-panel.css'
+import { useTenant } from './saas/TenantContext.js'
+import { canOpenSection } from './saas/permissions.js'
 
 const AnalyticsOverview = lazy(() => import('./admin/AnalyticsOverview.jsx'))
 const GraphicGallery = lazy(() => import('./graphic/GraphicGallery.jsx'))
 const BrandIdentity = lazy(() => import('./design/BrandIdentity.jsx'))
 const ProductForm = lazy(() => import('./products/ProductForm.jsx'))
+const RestaurantOrders = lazy(() => import('./orders/RestaurantOrders.jsx'))
+const Subscription = lazy(() => import('./saas/Subscription.jsx'))
+const DraftNotice = lazy(() => import('./saas/DraftNotice.jsx'))
+const PublishMenuButton = lazy(() => import('./saas/DraftNotice.jsx').then(module => ({ default: module.PublishMenuButton })))
 
 function openGalleryEditor(id) {
   const params = new URLSearchParams({ desde: 'biblioteca' })
@@ -31,6 +37,7 @@ function openGalleryEditor(id) {
 
 const headings = {
   overview: 'Actividad y rendimiento de tu carta digital.',
+  orders: 'Gestiona los pedidos de las mesas y el estado de cada pago.',
   dishes: 'Administra los productos, sus precios y su disponibilidad.',
   categories: 'Agrupa los productos y cambia el orden de las categorías.',
   campaigns: 'Configura combos y programa ofertas para tu carta.',
@@ -39,6 +46,7 @@ const headings = {
   restaurant: 'Configura la información general que identifica a tu restaurante.',
   qr: 'Consulta la carta publicada y comparte su código QR.',
   settings: 'Personaliza cómo se abre el catálogo y el espacio que ocupan los paneles.',
+  subscription: 'Consulta tu plan, vigencia y pagos.',
 }
 
 class PanelError extends Error {}
@@ -63,6 +71,7 @@ function getDependencyError(catalog, type, item) {
 }
 
 export default function RestaurantPanel({ data, updateData }) {
+  const tenant = useTenant()
   const [route, setRoute] = useState(getRoute)
   const [editor, setEditor] = useState(null)
   const [categoryDialog, setCategoryDialog] = useState(null)
@@ -77,10 +86,16 @@ export default function RestaurantPanel({ data, updateData }) {
   const heading = useRef(null)
   const restoreHeading = useRef(false)
   const deletingButton = useRef(null)
-  const { section, availability } = route
+  const { availability } = route
+  const section = tenant ? canOpenSection(route.section, tenant.entitlements.modules) ? route.section : 'subscription'
+    : ['subscription', 'orders'].includes(route.section) ? 'overview' : route.section
   const { restaurant, categories, dishes } = data
   const inProducts = section === 'dishes' || section === 'campaigns'
-  const qr = useMenuQR((type, text) => notifyToast({ type, text }))
+  const visibleTypes = tenant ? [
+    ...(tenant.entitlements.modules.has('products') ? ['simple', 'variant', 'combo'] : []),
+    ...(tenant.entitlements.modules.has('promotions') ? ['promotion'] : []),
+  ] : undefined
+  const qr = useMenuQR((type, text) => notifyToast({ type, text }), tenant?.menuPath)
   const focusPageHeading = useCallback((node) => {
     if (!node || !restoreHeading.current) return
     restoreHeading.current = false
@@ -114,7 +129,17 @@ export default function RestaurantPanel({ data, updateData }) {
     else focusPageHeading(heading.current)
   }, [route, editor, focusPageHeading])
 
+  useEffect(() => {
+    if (!tenant || route.section === section) return
+    setEditor(null)
+    setCategoryDialog(null)
+    setDeleteTarget(null)
+    setSelectedId(null)
+    setContextOpen(false)
+  }, [route.section, section, tenant?.restaurant.id])
+
   function navigate(next, filter = '', search = '') {
+    if (tenant && !canOpenSection(next, tenant.entitlements.modules)) return
     if (next === section && filter === availability && !editor) return
     const target = new URL(panelHref(next), window.location.origin)
     if (filter) target.searchParams.set('availability', filter)
@@ -137,7 +162,7 @@ export default function RestaurantPanel({ data, updateData }) {
     setContextOpen(true)
   }
 
-  const save = useCallback((updater, message) => {
+  const save = useCallback((updater, message, options) => {
     let issue = ''
     const saved = updateData((current) => {
       try { return updater(current) }
@@ -145,18 +170,24 @@ export default function RestaurantPanel({ data, updateData }) {
         if (error instanceof PanelError) issue = error.message
         throw error
       }
-    })
-    notifyToast(saved ? { type: 'success', text: message } : {
-      type: 'error', text: issue || 'No se pudo guardar el cambio. Revisa si el navegador tiene espacio disponible y vuelve a intentarlo.',
-    })
-    if (saved) notifyAdmin(message)
-    return saved
+    }, options)
+    function notify(result) {
+      if (result) {
+        notifyToast({ type: 'success', text: message })
+        notifyAdmin(message)
+      } else {
+        if (options?.waitForCommit) throw new Error(issue || 'No se pudo guardar el producto. Vuelve a intentarlo.')
+        notifyToast({ type: 'error', text: issue || 'No se pudo guardar el cambio. Revisa si el navegador tiene espacio disponible y vuelve a intentarlo.' })
+      }
+      return result
+    }
+    return saved instanceof Promise ? saved.then(notify) : notify(saved)
   }, [updateData])
 
   const applyGalleryTemplate = useCallback((document) => save(
     (current) => storePublishedGraphic(current, graphicSnapshot(document, current.dishes)),
-    'Plantilla aplicada. La carta publicada se ha actualizado.',
-  ), [save])
+    tenant ? 'Plantilla aplicada al borrador. Publica la carta para mostrarla.' : 'Plantilla aplicada. La carta publicada se ha actualizado.',
+  ), [save, Boolean(tenant)])
 
   function openEditor(item = null, initialFocus) {
     restoreHeading.current = true
@@ -166,6 +197,7 @@ export default function RestaurantPanel({ data, updateData }) {
   }
 
   function createProduct(type = 'simple') {
+    if (visibleTypes && !visibleTypes.includes(type)) return
     if (!inProducts) navigate('dishes')
     restoreHeading.current = true
     setEditor({ item: null, initialType: type })
@@ -189,9 +221,9 @@ export default function RestaurantPanel({ data, updateData }) {
     }, 'Categoría guardada.')
   }
 
-  function saveItem(item) {
+  async function saveItem(item) {
     const editing = Boolean(editor.item)
-    const saved = save((current) => {
+    const saved = await save((current) => {
       if (editing && !current.dishes.some(({ id }) => id === item.id)) throw new PanelError('Este registro ya no está disponible para editar.')
       const error = validateProduct(item, current.dishes)
       if (error) throw new PanelError(error)
@@ -199,10 +231,10 @@ export default function RestaurantPanel({ data, updateData }) {
       return {
         ...current, dishes: editing ? current.dishes.map((entry) => entry.id === item.id ? item : entry) : [...current.dishes, item],
       }
-    }, 'Producto guardado.')
+    }, 'Producto guardado.', { waitForCommit: true })
     if (saved) {
       restoreHeading.current = true
-      setEditor(null)
+      setEditor((current) => current === editor ? null : current)
     }
   }
 
@@ -279,17 +311,20 @@ export default function RestaurantPanel({ data, updateData }) {
   const title = editor ? editorHeading : panelSections[section].title
   const qrProps = { ...qr, openSection: () => navigate('qr') }
   const deleteCount = deleteTarget?.type === 'category' ? dishes.filter(({ categoryId }) => categoryId === deleteTarget.item.id).length : 0
-  const inspectable = section === 'campaigns' ? dishes.filter(({ type }) => type === 'combo' || type === 'promotion') : dishes
+  const inspectable = dishes.filter(({ type }) => (section !== 'campaigns' || type === 'combo' || type === 'promotion')
+    && (!visibleTypes || visibleTypes.includes(type || 'simple')))
   const selectedDish = inspectable.find(({ id }) => id === selectedId)
     || inspectable.reduce((first, dish) => !first || dish.name.localeCompare(first.name, 'es') < 0 ? dish : first, null)
   const hasContext = inProducts && !editor
+  const publicationInHeader = tenant?.canPublish && !editor && ['designs', 'brand', 'restaurant', 'qr'].includes(section)
   const layout = `admin-board${hasContext ? ' admin-board-context' : ''}${contextCollapsed ? ' admin-board-context-collapsed' : ''}`
 
   return <AdminShell restaurant={restaurant} section={section} editing={Boolean(editor)} onNavigate={navigate}
-    query={query} onQueryChange={setQuery} activity={activity}
+    query={query} onQueryChange={setQuery} activity={tenant ? [] : activity}
     onSearch={() => { if (section !== 'dishes' || editor) navigate('dishes', '', query) }}>
     <div className={`admin-content admin-content-${section} ${layout}${inProducts && editor ? ' admin-content-product-editor' : ''}`}>
       <div className="admin-main-column">
+      {tenant && section !== 'subscription' && !editor && <Suspense fallback={null}><DraftNotice publicationInHeader={publicationInHeader} /></Suspense>}
       {editor && <button className="rp-back" type="button" onClick={closeEditor}><ArrowLeft size={17} aria-hidden="true" />Volver a {panelSections[section].title.toLocaleLowerCase('es')}</button>}
       {section !== 'overview' && <header className="admin-page-header">
         <div><h1 ref={heading} tabIndex={-1}>{title}</h1>{!editor && <p>{headings[section]}</p>}</div>
@@ -299,6 +334,7 @@ export default function RestaurantPanel({ data, updateData }) {
         {!editor && section === 'categories' && <button type="button" className="rp-button rp-primary" onClick={() => setCategoryDialog({ item: null })}>
           <Plus size={18} aria-hidden="true" /> Nueva categoría
         </button>}
+        {publicationInHeader && <Suspense fallback={null}><PublishMenuButton /></Suspense>}
       </header>}
 
       {section === 'overview' && <Suspense fallback={<OverviewSkeleton />}>
@@ -307,20 +343,24 @@ export default function RestaurantPanel({ data, updateData }) {
         </AnalyticsOverview>
       </Suspense>}
       {inProducts && <div hidden={Boolean(editor)}><ProductInventory key={`${section}:${availability}`} dishes={dishes} categories={categories}
-        mode={section === 'campaigns' ? 'campaigns' : 'products'} initialAvailability={availability} onCreate={createProduct}
+        mode={section === 'campaigns' ? 'campaigns' : 'products'} visibleTypes={visibleTypes} initialAvailability={availability} onCreate={createProduct}
         query={query} onQueryChange={setQuery} view={view} onViewChange={setView} selectedId={selectedDish?.id} onSelect={selectDish}
         onEdit={openEditor} onDelete={(dish) => confirmDelete('dish', dish)} onToggle={toggleDish} onBulkAvailability={bulkAvailability} onQuickPrice={quickPrice} /></div>}
       {inProducts && editor && <Suspense fallback={<SectionSkeleton />}>
-        <ProductForm dish={editor.item} categories={categories} products={dishes} menuData={data} initialType={editor.initialType} initialFocus={editor.initialFocus} onCancel={closeEditor} onSave={saveItem} onSaveCategory={saveCategory} />
+        <ProductForm dish={editor.item} categories={categories} products={dishes} menuData={data} allowedTypes={visibleTypes} initialType={editor.initialType} initialFocus={editor.initialFocus} onCancel={closeEditor} onSave={saveItem}
+          onSaveCategory={!tenant || tenant.entitlements.modules.has('categories') ? saveCategory : undefined} />
       </Suspense>}
+      {section === 'orders' && <Suspense fallback={<SectionSkeleton />}><RestaurantOrders restaurantId={tenant.restaurant.id} /></Suspense>}
       {section === 'categories' && <AdminCategories categories={categories} dishes={dishes} onReorder={reorderCategory}
         onEdit={(item) => setCategoryDialog({ item })} onDelete={(category) => confirmDelete('category', category)} onCreate={() => setCategoryDialog({ item: null })} />}
       {section === 'designs' && <Suspense fallback={<GallerySkeleton />}>
-        <GraphicGallery data={data} onOpenEditor={openGalleryEditor} onChoose={openGalleryEditor} onApply={applyGalleryTemplate} />
+        <GraphicGallery data={data} onOpenEditor={tenant && !tenant.entitlements.modules.has('editor') ? undefined : openGalleryEditor}
+          onChoose={tenant && !tenant.entitlements.modules.has('editor') ? undefined : openGalleryEditor} onApply={applyGalleryTemplate} />
       </Suspense>}
       {section === 'brand' && <Suspense fallback={<SectionSkeleton />}><BrandIdentity data={data} save={save} /></Suspense>}
       {section === 'restaurant' && <RestaurantForm restaurant={restaurant} onSave={(next) => save((current) => ({ ...current, restaurant: next }), 'Datos del restaurante guardados.')} />}
       {section === 'qr' && <AdminDigitalMenu data={data} qr={qrProps} onNavigate={navigate} />}
+      {tenant && section === 'subscription' && <Suspense fallback={<SectionSkeleton />}><Subscription /></Suspense>}
       {section === 'settings' && <AdminPreferences view={view} setView={setView}
         contextCollapsed={contextCollapsed} setContextCollapsed={setContextCollapsed} />}
       </div>

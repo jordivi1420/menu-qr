@@ -2,13 +2,25 @@
 
 Plataforma de administración y publicación de cartas digitales, hecha con React, Vite y Tailwind CSS. Incluye el catálogo de demostración de Sabor Guajiro, un restaurante ficticio de La Guajira.
 
+## CartaViva SaaS con Firebase
+
+El modo SaaS separa la administración de CartaViva en `/admin`, la cuenta del restaurante en `/panel` y la carta publicada en `/menu/:slug`. Los restaurantes pueden registrarse y consultar su solicitud en `/solicitar-acceso`.
+
+Para iniciar la aplicación con el Firebase de CartaViva, sigue la [guía de activación del panel administrativo](docs/firebase-produccion.md). Con los valores del proyecto configurados, `npm run dev` usa Firebase en el puerto 5173.
+
+Sigue [el arranque con emuladores](docs/firebase-emulators.md) para iniciar el modo SaaS y cargar las cuentas de prueba. Desde el panel central puedes asignar planes, registrar pagos manuales, renovar y publicar plantillas. Desde el panel del restaurante, los cambios se guardan en el borrador y la carta pública se actualiza al confirmar **Publicar carta**.
+
+Para importar una carta del navegador, reserva `sabor-guajiro` al aprobar el restaurante que realmente la administra. Inicia sesión como su propietario en el origen que contiene la carta local y, en **Mi suscripción**, confirma la importación escribiendo el slug. El destino debe estar vacío y contar con los módulos de los datos importados.
+
+Los diseños base vienen con la aplicación. Para publicar un diseño compartido desde **Plantillas de CartaViva**, usa el [ejemplo de definición gráfica](public/examples/plantilla-carta.json). Un grupo dinámico muestra los productos del restaurante que selecciona la plantilla.
+
 ## Iniciar la demo
 
 Con Node.js 20.19+ o 22.12+:
 
 ```sh
 npm install
-npm run dev
+npm run dev:local
 ```
 
 Abre la dirección que imprima Vite. Por defecto, el [panel](http://localhost:5173/panel) está en `/panel` y la [carta pública](http://localhost:5173/menu/sabor-guajiro) está en `/menu/sabor-guajiro`. La raíz abre el panel.
@@ -37,7 +49,7 @@ Las estadísticas empiezan vacías y corresponden al navegador, perfil y direcci
 
 ## Probar el QR desde un celular
 
-Un QR generado en `localhost` apunta a ese mismo equipo. Usa una URL accesible desde el teléfono. Por ejemplo, ejecuta `npm run dev -- --host 0.0.0.0`, conecta ambos dispositivos a la misma red y abre el panel con la dirección **Network** que muestre Vite antes de descargar el QR. La red y el firewall deben permitir el acceso.
+Un QR generado en `localhost` apunta a ese mismo equipo. Usa una URL accesible desde el teléfono. Por ejemplo, ejecuta `npm run dev:local -- --host 0.0.0.0`, conecta ambos dispositivos a la misma red y abre el panel con la dirección **Network** que muestre Vite antes de descargar el QR. La red y el firewall deben permitir el acceso.
 
 Los cambios de localStorage se conservan por navegador, perfil y origen (protocolo, host y puerto). En un navegador distinto, la carta empieza con los datos de ejemplo. Para una demo de cambios en vivo, abre el panel y la carta desde el mismo navegador y la misma dirección. Para alojar el build, configura el host para servir `index.html` al abrir directamente cualquiera de las dos rutas.
 

@@ -65,7 +65,7 @@ function browserName(agent) {
 function parseEvent(value) {
   try {
     const event = JSON.parse(value)
-    return typeof event?.id === 'string' && event.restaurantId === MENU_PATH
+    return typeof event?.id === 'string' && /^\/menu\/[a-z0-9-]+$/.test(event.restaurantId || '')
       && types.has(event.type) && Number.isFinite(event.timestamp) ? event : null
   } catch {
     return null
@@ -124,7 +124,7 @@ export function subscribeAnalytics(listener) {
   return () => listeners.delete(listener)
 }
 
-export function recordAnalyticsEvent(type, details = {}) {
+export function recordAnalyticsEvent(type, details = {}, restaurantId = MENU_PATH) {
   if (typeof window === 'undefined' || !types.has(type)) return null
   let event
   try {
@@ -136,7 +136,7 @@ export function recordAnalyticsEvent(type, details = {}) {
       id: makeId(),
       type,
       timestamp,
-      restaurantId: MENU_PATH,
+      restaurantId,
       visitorId: visitor,
       sessionId: getSession(timestamp, visitor),
       device: deviceType(agent),

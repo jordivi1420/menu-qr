@@ -1,23 +1,24 @@
-import { createContext, useContext, useEffect, useRef } from 'react'
-import { MENU_PATH } from '../menu-data.js'
+import { createContext, useCallback, useContext, useEffect, useRef } from 'react'
 import { QR_SOURCE_PARAM, recordAnalyticsEvent } from './events.js'
 
 const AnalyticsContext = createContext(null)
 
 export function PublicMenuAnalytics({ children }) {
   const visit = useRef(false)
-  const enabled = window.parent === window && window.location.pathname.replace(/\/+$/, '') === MENU_PATH
+  const menuPath = window.location.pathname.replace(/\/+$/, '')
+  const enabled = window.parent === window && /^\/menu\/[a-z0-9-]+$/.test(menuPath)
+  const track = useCallback((type, data) => recordAnalyticsEvent(type, data, menuPath), [menuPath])
 
   useEffect(() => {
     if (!enabled || visit.current) return
     visit.current = true
     const qr = new URLSearchParams(window.location.search).get(QR_SOURCE_PARAM) === 'qr'
     const source = qr ? 'qr' : 'direct'
-    const opening = recordAnalyticsEvent('menu_open', { source })
-    if (qr && opening) recordAnalyticsEvent('qr_open', { source, menuOpenId: opening.id })
-  }, [enabled])
+    const opening = track('menu_open', { source })
+    if (qr && opening) track('qr_open', { source, menuOpenId: opening.id })
+  }, [enabled, track])
 
-  return <AnalyticsContext.Provider value={enabled ? recordAnalyticsEvent : null}>{children}</AnalyticsContext.Provider>
+  return <AnalyticsContext.Provider value={enabled ? track : null}>{children}</AnalyticsContext.Provider>
 }
 
 export function useAnalytics() {

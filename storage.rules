@@ -1,0 +1,73 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function verified() {
+      return request.auth != null && request.auth.token.get('email_verified', false) == true;
+    }
+
+    function platform() {
+      return verified() && request.auth.token.get('platformAdmin', false) == true;
+    }
+
+    function mediaName(file) {
+      return file.matches('[A-Za-z0-9_-][A-Za-z0-9_.-]{0,149}')
+        && !file.matches('.*[.](svg|svgz|html|htm|js|mjs|sh|exe|json)');
+    }
+
+    function stillImage(file, maximumMb) {
+      return mediaName(file) && request.resource.size > 0
+        && request.resource.size <= maximumMb * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp|avif|gif|bmp)');
+    }
+
+    function enabled(account, modules, module) {
+      return account.get('overrides', {}).get(module, module in modules) == true;
+    }
+
+    function assetAccess(account, modules, area, writing) {
+      let editor = enabled(account, modules, 'editor');
+      let designs = enabled(account, modules, 'designs') || editor;
+      return area in ['products', 'promotions', 'brand', 'designs', 'editor']
+        && (enabled(account, modules, area) || (area == 'designs' && editor)
+          || (!writing && ((area in ['products', 'promotions'] && (designs
+            || enabled(account, modules, 'products') || enabled(account, modules, 'categories')
+            || enabled(account, modules, 'promotions'))) || (area == 'brand' && editor))));
+    }
+
+    function restaurantAsset(id, area, writing) {
+      let account = firestore.get(/databases/(default)/documents/restaurants/$(id)).data;
+      let modules = firestore.get(/databases/(default)/documents/plans/$(account.planId)).data.modules;
+      return request.auth.uid == account.ownerUid && account.status == 'active'
+        && account.startsAt <= request.time && request.time < account.endsAt
+        && assetAccess(account, modules, area, writing);
+    }
+
+    function inPublishedMenu(slug, file) {
+      let published = firestore.get(/databases/(default)/documents/publicMenus/$(slug));
+      return file in published.data.assetFiles;
+    }
+
+    match /restaurants/{id}/{area}/{file} {
+      allow get: if mediaName(file) && (platform() || (verified() && restaurantAsset(id, area, false)));
+      allow create: if verified() && restaurantAsset(id, area, true) && stillImage(file, 5);
+    }
+
+    match /templateDrafts/{id}/{file} {
+      allow get, delete: if platform() && mediaName(file);
+      allow create, update: if platform() && stillImage(file, 4);
+    }
+
+    match /templatePublic/{id}/{version}/{file} {
+      allow get: if mediaName(file)
+        && firestore.get(/databases/(default)/documents/templates/$(id)/versions/$(version)).data.status == 'published';
+    }
+
+    match /menuPublic/{slug}/{file} {
+      allow get: if mediaName(file) && inPublishedMenu(slug, file);
+    }
+
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}
