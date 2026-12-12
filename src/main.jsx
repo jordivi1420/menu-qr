@@ -7,6 +7,8 @@ import '@fontsource/barlow-condensed/600.css'
 import '@fontsource/barlow-condensed/700.css'
 import '@fontsource/barlow-condensed/800.css'
 import './index.css'
+import ToastViewport from './ui/ToastViewport.jsx'
+import { PanelLoading, MenuLoading } from './admin/LoadingSkeleton.jsx'
 
 import { lazy, StrictMode, Suspense, useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -65,12 +67,12 @@ function App() {
   }, [data.restaurant.name])
 
   if (route === MENU_PATH) return (
-    <Suspense fallback={<p role="status" className="menu-preview-placeholder">Cargando carta…</p>}>
+    <Suspense fallback={<MenuLoading />}>
       <PublicMenuAnalytics><ThemeRenderer data={data} /></PublicMenuAnalytics>
     </Suspense>
   )
   if (route === DESIGN_EDITOR_PATH || route === BLOCK_EDITOR_PATH) return (
-    <Suspense fallback={<p role="status" className="menu-preview-placeholder">Cargando editor…</p>}>
+    <Suspense fallback={<PanelLoading editor />}>
       <AdminEditorShell data={data}>
         {route === BLOCK_EDITOR_PATH ? <DesignEditor data={data} updateData={updateData} /> : <GraphicEditor data={data} updateData={updateData}
           templateId={new URLSearchParams(window.location.search).get('plantilla')} returnToGallery={new URLSearchParams(window.location.search).get('desde') === 'biblioteca'} />}
@@ -78,7 +80,7 @@ function App() {
     </Suspense>
   )
   if (!route || route === '/panel') return (
-    <Suspense fallback={<p role="status" className="menu-preview-placeholder">Cargando panel…</p>}>
+    <Suspense fallback={<PanelLoading />}>
       <RestaurantPanel data={data} updateData={updateData} />
     </Suspense>
   )
@@ -95,6 +97,6 @@ function App() {
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>{route === PREVIEW_PATH
-    ? <Suspense fallback={<p role="status">Cargando vista previa…</p>}><MenuPreviewPage /></Suspense>
-    : <App />}</StrictMode>,
+    ? <Suspense fallback={<MenuLoading label="Cargando vista previa" />}><MenuPreviewPage /></Suspense>
+    : <App />}<ToastViewport /></StrictMode>,
 )

@@ -1,3 +1,4 @@
+import { toast } from '../ui/toast-store.js'
 import { useRef, useState } from 'react'
 import { ArrowRight, Check, ChevronDown, ImagePlus, Plus, Trash2, UploadCloud } from 'lucide-react'
 import { newId, readImage } from '../menu-data.js'
@@ -69,32 +70,32 @@ export default function BrandIdentity({ data, save }) {
   const [loading, setLoading] = useState('')
   const [error, setError] = useState(null)
   const [dragging, setDragging] = useState(false)
-  const [saved, setSaved] = useState(null)
   const [previewImageId, setPreviewImageId] = useState(null)
   const logoInput = useRef(null)
   const imagesInput = useRef(null)
   const previewImage = brand.images.find(({ id }) => id === previewImageId) || brand.images[0]
 
   function change(key, value) {
-    setSaved(null)
     setBrand((current) => ({ ...current, [key]: value }))
   }
 
   async function upload(files, type) {
     if (!files.length || loading) return
-    setSaved(null)
     setLoading(type)
     setError(null)
     try {
       if (type === 'logo') {
         change('logo', await readImage(files[0], { logo: true }))
+        toast.success('Logotipo preparado. Guarda los cambios para aplicarlo.')
       } else {
         const images = []
         for (const file of files) images.push({ id: newId(), name: file.name, src: await readImage(file) })
         setBrand((current) => ({ ...current, images: [...current.images, ...images] }))
+        toast.success('Imágenes añadidas. Guarda los cambios para aplicarlas.')
       }
     } catch (imageError) {
       setError({ type, message: imageError.message })
+      toast.error(imageError.message)
     } finally {
       setLoading('')
     }
@@ -109,8 +110,7 @@ export default function BrandIdentity({ data, save }) {
   function submit(event) {
     event.preventDefault()
     if (loading) return
-    const result = save((latest) => ({ ...latest, designEditor: { ...latest.designEditor, brand } }), 'Identidad de marca guardada.')
-    setSaved(result === false ? 'error' : 'success')
+    save((latest) => ({ ...latest, designEditor: { ...latest.designEditor, brand } }), 'Identidad de marca guardada.')
   }
 
   return (
@@ -218,9 +218,6 @@ export default function BrandIdentity({ data, save }) {
             {error?.type === 'images' && <p role="alert" className="rp-field-error brand-kit__upload-feedback">{error.message}</p>}
           </BrandSection>
           <div className="brand-kit__footer">
-            {saved && <span className={`brand-kit__save-result brand-kit__save-result--${saved}`}>
-              {saved === 'success' ? 'Cambios guardados' : 'No se pudo guardar. Vuelve a intentarlo.'}
-            </span>}
             <button className="rp-button rp-primary" type="submit" disabled={Boolean(loading)}><Check size={17} aria-hidden="true" /> Guardar identidad</button>
           </div>
         </div>

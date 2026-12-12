@@ -1,8 +1,10 @@
+import { toast } from '../ui/toast-store.js'
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft, ArrowRight, BadgePercent, Boxes, Check, CircleAlert, Eye, ImageOff, Layers3, Pencil, Utensils,
+  ArrowLeft, ArrowRight, BadgePercent, Boxes, Check, CircleAlert, Eye, ImageOff, Layers3, Pencil, Plus, Utensils,
 } from 'lucide-react';
 import { parseCop } from '../admin/currency.js';
+import { CategoryDialog } from '../admin/AdminSettings.jsx';
 import { formatPrice, formatProductPrice, newId, validVideoUrl } from '../menu-data.js';
 import {
   PRODUCT_TYPES, PROMOTION_TYPES, emptyProduct, findProductDependents, getProductPhoto, getProductPricing,
@@ -133,14 +135,16 @@ function TypeSelection({ value, onChange }) {
   </fieldset>;
 }
 
-function GeneralFields({ draft, categories, onChange, error }) {
+function GeneralFields({ draft, categories, onChange, error, onCreateCategory }) {
   return <div className="pc-general-fields">
     <ProductInput label="Nombre del producto" value={draft.name} name="name" required error={error('name')} onChange={(name) => onChange({ name })}
       placeholder="Ej. Hamburguesa de la casa" maxLength={80} />
-    <ProductSelect label="Categoría" value={draft.categoryId} name="categoryId" required error={error('categoryId')} onChange={(categoryId) => onChange({ categoryId })}>
+    <div className="pc-category-field"><ProductSelect label="Categoría" value={draft.categoryId} name="categoryId" required error={error('categoryId')} onChange={(categoryId) => onChange({ categoryId })}>
       <option value="">Selecciona una categoría</option>
       {categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
     </ProductSelect>
+      <button type="button" className="rp-button rp-text-button pc-create-category" onClick={onCreateCategory}><Plus size={16} aria-hidden="true" /> Nueva categoría</button>
+    </div>
     <div className="pc-general-description">
       <ProductField label="Descripción" hint="Incluye los ingredientes principales o el acompañamiento." error={error('description')}>
         {(field) => <textarea {...field} name="description" rows={4} required maxLength={500} value={draft.description}
@@ -294,7 +298,7 @@ function DetailPreview({ product, category, products, menuData, close }) {
   </div>;
 }
 
-export default function ProductForm({ dish, categories, products, menuData, initialType = 'simple', initialFocus, onCancel, onSave }) {
+export default function ProductForm({ dish, categories, products, menuData, initialType = 'simple', initialFocus, onCancel, onSave, onSaveCategory }) {
   const startAt = initialFocus === 'variants' && dish?.type === 'variant' ? 2 : dish ? 1 : 0;
   const [draft, setDraft] = useState(() => {
     const type = Object.hasOwn(PRODUCT_TYPES, initialType) ? initialType : 'simple';
@@ -308,6 +312,7 @@ export default function ProductForm({ dish, categories, products, menuData, init
   const [variantPriceIssue, setVariantPriceIssue] = useState(null);
   const [uploads, setUploads] = useState(0);
   const [preview, setPreview] = useState(false);
+  const [categoryDialog, setCategoryDialog] = useState(false);
   const form = useRef(null);
   const variantSection = useRef(null);
   const frame = useRef(0);
@@ -355,6 +360,7 @@ export default function ProductForm({ dish, categories, products, menuData, init
   function validateThrough(target) {
     const invalid = issues.findIndex((fields, index) => index < target && Object.keys(fields).length);
     if (invalid < 0) return true;
+    toast.warning('Revisa los campos señalados antes de continuar.');
     setAttempted((visited) => new Set(visited).add(invalid));
     setCurrent(invalid);
     const issue = issues[invalid];
@@ -392,7 +398,7 @@ export default function ProductForm({ dish, categories, products, menuData, init
           <TypeSelection value={draft.type} onChange={(type) => change({ type })} />
         </WizardStep>
         {reached >= 1 && <WizardStep id="pc-general" index={1} current={current}>
-          <GeneralFields draft={draft} categories={categories} onChange={change} error={(name) => error(1, name)} />
+          <GeneralFields draft={draft} categories={categories} onChange={change} error={(name) => error(1, name)} onCreateCategory={() => setCategoryDialog(true)} />
         </WizardStep>}
         {reached >= 2 && <WizardStep id="pc-prices" index={2} current={current} issue={variantPriceIssue ? undefined : error(2, 'section')}>
           <PriceFields draft={draft} error={(name) => error(2, name)} onChange={change} />
@@ -424,6 +430,12 @@ export default function ProductForm({ dish, categories, products, menuData, init
         </div>
       </footer>
     </form>
+    {categoryDialog && <CategoryDialog categories={categories} onCancel={() => setCategoryDialog(false)} onSave={(item) => {
+      if (!onSaveCategory(item)) return false;
+      change({ categoryId: item.id });
+      setCategoryDialog(false);
+      return true;
+    }} />}
     {preview && <DetailPreview product={product} category={category} products={products} menuData={menuData} close={() => setPreview(false)} />}
   </>;
 }

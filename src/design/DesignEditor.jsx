@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookmarkPlus, CaseSensitive, Check, ChevronDown, CircleAlert,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookmarkPlus, CaseSensitive, Check, ChevronDown,
   Clock, Copy, Ellipsis, Eye, EyeOff, Film, GripVertical, Heading, Image, ImagePlus,
   Layers3, LayoutGrid, LayoutTemplate, Link, Lock, MapPin, Megaphone, Minus, Monitor,
   MousePointer2, PaintBucket, Palette, PanelsTopLeft, Plus, Redo2, RotateCcw, Save, Search,
@@ -429,7 +429,7 @@ function EditorDialog({ action, close, apply }) {
 
 export default function DesignEditor({ data, updateData }) {
   const editor = useDesignEditor(data, updateData);
-  const { document: design, selectedId, notice } = editor;
+  const { document: design, selectedId } = editor;
   const brand = getBrand(data);
   const [tool, setTool] = useState('elements');
   const [device, setDevice] = useState(devices[0]);
@@ -437,7 +437,6 @@ export default function DesignEditor({ data, updateData }) {
   const [pane, setPane] = useState('canvas');
   const [preview, setPreview] = useState(false);
   const [action, setAction] = useState(null);
-  const [dismissedNotice, setDismissedNotice] = useState(null);
   const more = useRef(null);
   const canvasScroll = useRef(null);
   const selected = design.blocks.find(({ id }) => id === selectedId);
@@ -586,10 +585,6 @@ export default function DesignEditor({ data, updateData }) {
       </aside>}
     </div>
 
-    {notice && notice !== dismissedNotice && <div className={`de-notice de-notice-${notice.type}`}>
-      <div role={notice.type === 'error' ? 'alert' : 'status'}>{notice.type === 'error' ? <CircleAlert size={19} aria-hidden="true" /> : <Check size={19} aria-hidden="true" />}<span>{notice.text}</span></div>
-      <IconButton label="Cerrar aviso" icon={X} onClick={() => setDismissedNotice(notice)} />
-    </div>}
     {action && <EditorDialog action={action} close={() => setAction(null)} apply={confirm} />}
   </div>;
 }

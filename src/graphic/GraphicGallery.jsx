@@ -1,8 +1,10 @@
+import { toast } from '../ui/toast-store.js'
 import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Eye, Folder, LayoutTemplate, Pencil, Plus, Search, Star } from 'lucide-react'
 import { getCustomGalleryItems, useCustomGalleryImage } from './gallery-custom-thumbnails.js'
 import { graphicTemplateMetadata } from './template-metadata.js'
 import './graphic-gallery.css'
+import { MenuLoading } from '../admin/LoadingSkeleton.jsx'
 
 const GalleryPreview = lazy(() => import('./GraphicGalleryPreview.jsx'))
 const normalize = (text) => String(text || '').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es')
@@ -201,7 +203,7 @@ export default function GraphicGallery({ data, onChoose, onOpenEditor, onApply, 
     } : null))
   const filtered = Boolean(query.trim() || Object.values(filters).some(Boolean))
   const actions = useRef(null)
-  actions.current = { onChoose, onOpenEditor, activeId, compact, query, filters, index }
+  actions.current = { onChoose, onOpenEditor, activeId, compact, query, filters, index, favorites }
 
   useLayoutEffect(() => {
     if (!restorePending.current) return
@@ -226,6 +228,8 @@ export default function GraphicGallery({ data, onChoose, onOpenEditor, onApply, 
   }, [])
 
   const toggleFavorite = useCallback((id) => {
+    const removing = actions.current.favorites.has(id)
+    toast.info(removing ? 'Plantilla quitada de favoritos.' : 'Plantilla añadida a favoritos.')
     setFavorites((previous) => {
       const next = new Set(previous)
       if (next.has(id)) next.delete(id)
@@ -297,7 +301,7 @@ export default function GraphicGallery({ data, onChoose, onOpenEditor, onApply, 
         <span>{index + 1} de {lastPage + 1}</span>
         <button type="button" disabled={index === lastPage} onClick={() => goToPage(index + 1)} aria-label="Página siguiente"><ArrowRight size={17} aria-hidden="true" /></button>
       </nav>}
-      {previewItem && <Suspense fallback={<p className="graphic-catalogue__preview-loading" role="status">Abriendo vista previa…</p>}>
+      {previewItem && <Suspense fallback={<div className="graphic-catalogue__preview-loading"><MenuLoading label="Abriendo vista previa" compact /></div>}>
         <GalleryPreview key={previewItem.id} item={previewItem} data={data} active={previewItem.id === activeId}
           onCustomize={(useRecipe) => openEditor(previewItem.id, useRecipe)} onApply={onApply} onClose={() => setPreviewId(null)} />
       </Suspense>}

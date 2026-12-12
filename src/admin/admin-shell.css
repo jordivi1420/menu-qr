@@ -21,7 +21,8 @@
   font-family: var(--admin-font);
   color-scheme: light;
   accent-color: var(--admin-accent);
-  transition: grid-template-columns 190ms cubic-bezier(.2,.65,.3,1);
+  /* Change the available width once; animating the grid resizes every chart and card on each frame. */
+  transition: none;
 }
 
 .admin-panel[data-theme='dark'] { color-scheme: dark; }

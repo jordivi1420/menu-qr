@@ -93,7 +93,7 @@ function BarPlot({ data, series, label, horizontal = false, dense = false, categ
   const reduce = useSyncExternalStore(subscribeMotion, reducedMotion, () => true)
   const margin = horizontal ? { left: 1, right: 12, top: 0, bottom: 3 } : { left: 0, right: 7, top: 12, bottom: 0 }
   return <div className="analytics-chart-plot">
-    <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+    <ResponsiveContainer width="100%" height="100%" minWidth={0} debounce={80}>
       <BarChart aria-label={label} data={data} layout={horizontal ? 'vertical' : 'horizontal'} margin={margin} barSize={dense ? 10 : 17} barGap={3}>
         <CartesianGrid vertical={horizontal} horizontal={!horizontal} stroke={grid} strokeDasharray="3 4" />
         {horizontal ? <>
@@ -125,7 +125,7 @@ export function TrafficChart({ report }) {
     rows={timeline} column={bucket === 'Por hora' ? 'Hora' : 'Fecha'} series={trafficSeries}>
     <ChartLegend series={trafficSeries} />
     <div className="analytics-chart-plot analytics-traffic-plot">
-      <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+      <ResponsiveContainer width="100%" height="100%" minWidth={0} debounce={80}>
         <ComposedChart aria-label="Visitas y consultas de productos en el período" data={timeline}
           margin={{ left: -4, right: 8, top: 8, bottom: 2 }} barCategoryGap="34%">
           <CartesianGrid vertical={false} stroke={grid} strokeDasharray="3 4" />
@@ -148,7 +148,7 @@ export function DevicesChart({ report }) {
   const { devices, metrics } = report
   return <ChartPanel title="Dispositivos" icon={MonitorSmartphone} empty={devices.length ? null : 'Sin visitas para identificar dispositivos.'}>
     <div className="analytics-donut">
-      <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+      <ResponsiveContainer width="100%" height="100%" minWidth={0} debounce={80}>
         <PieChart aria-label="Distribución de visitas por dispositivo">
           <Pie data={devices} nameKey="label" dataKey="value" cx="50%" cy="50%" innerRadius="63%" outerRadius="93%"
             stroke="var(--admin-surface)" strokeWidth={2} startAngle={90} endAngle={-270} isAnimationActive={!reduce} animationDuration={380}>

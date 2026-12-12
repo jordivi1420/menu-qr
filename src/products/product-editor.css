@@ -208,3 +208,6 @@
   .pc-extra-row > :first-child { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) { .pc-type-option, .pc-progress-step { transition: none; } }
+.pc-editor { margin-inline: auto; }
+.pc-category-field { display: grid; min-width: 0; align-content: start; gap: 4px; }
+.pc-create-category { justify-self: start; min-height: 32px; padding: 4px 6px; font-size: .8rem; }

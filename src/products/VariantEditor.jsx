@@ -1,3 +1,4 @@
+import { toast } from '../ui/toast-store.js'
 import { useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, Copy, Image as ImageIcon, Pencil, Trash2, WandSparkles, X } from 'lucide-react';
 import DataTable, { TableActions } from '../admin/DataTable.jsx';
@@ -223,7 +224,6 @@ export default function VariantEditor({ draft, priceIssue, onChange, onUploadSta
   const [composer, setComposer] = useState(null);
   const [inspectedId, setInspectedId] = useState(null);
   const [bulkOpen, setBulkOpen] = useState(false);
-  const [notice, setNotice] = useState(null);
   const [reveal, setReveal] = useState(null);
   const tools = useRef(null);
   const inspector = useRef(null);
@@ -254,9 +254,9 @@ export default function VariantEditor({ draft, priceIssue, onChange, onUploadSta
       const variants = generateVariants(draft.attributeGroups, draft.variants, Number.isFinite(base) ? base : 0);
       onChange({ variants });
       setComposer(null);
-      setNotice({ text: `${variants.length} ${variants.length === 1 ? 'combinación lista' : 'combinaciones listas'}.` });
+      toast.success(`${variants.length} ${variants.length === 1 ? 'combinación lista' : 'combinaciones listas'}.`);
     } catch (error) {
-      setNotice({ text: error.message, error: true });
+      toast.error(error.message);
     }
   }
 
@@ -268,7 +268,7 @@ export default function VariantEditor({ draft, priceIssue, onChange, onUploadSta
       return 'El precio promocional debe quedar por debajo del precio normal de todas las variantes seleccionadas.';
     }
     onChange({ variants });
-    setNotice({ text: `Cambios aplicados a ${activeSelection.length} ${activeSelection.length === 1 ? 'variante' : 'variantes'}.` });
+    toast.success(`Cambios aplicados a ${activeSelection.length} ${activeSelection.length === 1 ? 'variante' : 'variantes'}.`);
     setSelected([]);
     setBulkOpen(false);
     return '';
@@ -324,13 +324,12 @@ export default function VariantEditor({ draft, priceIssue, onChange, onUploadSta
       description="Genera todas las combinaciones o agrega solo las que ofreces. Al regenerar se conservan los precios y las fotos de las existentes.">
       <div className="pv-variant-tools" ref={tools}>
         <button type="button" className="rp-button rp-primary" onClick={generate} disabled={!ready}><WandSparkles size={17} aria-hidden="true" />Generar combinaciones{count > 0 ? ` (${count})` : ''}</button>
-        <AddButton label="Agregar combinación" onClick={() => { setComposer({}); setNotice(null); }} disabled={!ready} />
+        <AddButton label="Agregar combinación" onClick={() => { setComposer({}); }} disabled={!ready} />
       </div>
       {!complete && <p className={showErrors ? 'rp-field-error' : 'rp-field-hint'}>Completa el nombre y al menos un valor de cada atributo.</p>}
       {duplicates && <p className="rp-field-error" role="alert">Usa nombres distintos para los atributos y sus valores.</p>}
       {showErrors && ready && (!rows.length || validVariantsCount !== rows.length) &&
         <p className="rp-field-error" role="alert">{issue || 'Agrega al menos una combinación con valores válidos.'}</p>}
-      {notice && <p className={notice.error ? 'rp-field-error' : 'pc-inline-note'} role={notice.error ? 'alert' : 'status'}>{notice.text}</p>}
       {composer && ready && <CombinationComposer key={composer.source?.id || 'new'} draft={draft} source={composer.source} onClose={() => setComposer(null)} onAdd={(variant) => {
         onChange((current) => ({ variants: [...current.variants, variant] }));
         setComposer(null);
@@ -365,7 +364,7 @@ export default function VariantEditor({ draft, priceIssue, onChange, onUploadSta
           } },
           { label: 'Duplicar combinación', icon: Copy, disabled: !ready, onSelect: () => {
             setComposer({ source: draft.variants.find(({ id }) => id === row.id) });
-            setNotice(null);
+
             requestAnimationFrame(() => tools.current?.scrollIntoView({ block: 'nearest' }));
           } },
           { label: 'Eliminar variante', icon: Trash2, danger: true, onSelect: () =>

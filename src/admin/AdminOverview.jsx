@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { MenuLoading } from './LoadingSkeleton.jsx'
 import { ArrowRight, ArrowUpRight, BadgeCheck, BadgePercent, Boxes, Check, Copy, Download, Layers3, Package, PackageCheck, PackageX, PanelsTopLeft, PenTool, QrCode } from 'lucide-react'
 import { DESIGN_EDITOR_PATH } from '../app-routes.js'
 import { graphicTemplateMetadata } from '../graphic/template-metadata.js'
@@ -38,7 +39,7 @@ function PreviewFrame() {
 
   return <div className="admin-preview-frame" aria-hidden="true">
     <div ref={aperture} className="admin-preview-aperture">
-      {!ready && <span className="admin-preview-loading">Cargando vista previa…</span>}
+      {!ready && <div className="admin-preview-loading"><MenuLoading compact label="Cargando vista previa" /></div>}
       <iframe src={MENU_PATH} title="Vista móvil de la carta publicada" tabIndex={-1} loading="lazy" onLoad={() => setReady(true)}
         style={{ transform: `scale(${width / 360})`, visibility: ready ? 'visible' : 'hidden' }} />
     </div>

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Check, GripVertical, ImagePlus, Layers3, Pencil, Trash2 } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { ArrowDown, ArrowUp, Check, GripVertical, ImagePlus, Layers3, Pencil, Trash2, X } from 'lucide-react'
 import { newId, readImage } from '../menu-data.js'
 import { BrandMark } from '../shared.jsx'
 import DataTable, { TableActions } from './DataTable.jsx'
@@ -12,6 +12,7 @@ function FormActions({ onCancel, pending, label = 'Guardar cambios' }) {
 }
 
 export function CategoryForm({ category, categories, onCancel, onSave }) {
+  const nameId = useId()
   const [name, setName] = useState(category?.name || '')
   const [error, setError] = useState('')
 
@@ -24,18 +25,48 @@ export function CategoryForm({ category, categories, onCancel, onSave }) {
       event.currentTarget.elements.namedItem('name')?.focus()
       return
     }
-    onSave({ ...category, id: category?.id || newId(), name: trimmed })
+    if (onSave({ ...category, id: category?.id || newId(), name: trimmed }) === false) {
+      setError('No se pudo guardar la categoría. Revisa los datos e inténtalo de nuevo.')
+    }
   }
 
   return <form onSubmit={submit} noValidate className="rp-form admin-category-form">
     <div className="rp-field rp-span">
-      <label htmlFor="category-name">Nombre de la categoría</label>
-      <input id="category-name" name="name" required value={name} autoFocus onChange={(event) => { setName(event.target.value); setError('') }}
-        maxLength={40} aria-invalid={Boolean(error)} aria-describedby={error ? 'category-name-error' : undefined} />
-      {error && <span className="rp-field-error" id="category-name-error">{error}</span>}
+      <label htmlFor={nameId}>Nombre de la categoría</label>
+      <input id={nameId} name="name" required value={name} autoFocus onChange={(event) => { setName(event.target.value); setError('') }}
+        maxLength={40} aria-invalid={Boolean(error)} aria-describedby={error ? nameId + '-error' : undefined} />
+      {error && <span className="rp-field-error" id={nameId + '-error'} role="alert">{error}</span>}
     </div>
     <FormActions onCancel={onCancel} label={category ? 'Guardar cambios' : 'Guardar categoría'} />
   </form>
+}
+
+export function CategoryDialog({ category, categories, onCancel, onSave }) {
+  const dialog = useRef(null)
+  const titleId = useId()
+  const descriptionId = useId()
+
+  useEffect(() => {
+    const element = dialog.current
+    const previousFocus = document.activeElement
+    element.showModal()
+    element.querySelector('input[name="name"]')?.focus()
+    return () => {
+      element.close()
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus({ preventScroll: true })
+    }
+  }, [])
+
+  return <dialog ref={dialog} className="rp-category-dialog" aria-labelledby={titleId} aria-describedby={descriptionId}
+    onCancel={(event) => { event.preventDefault(); onCancel() }}>
+    <header className="rp-category-dialog-head">
+      <span className="rp-category-dialog-icon"><Layers3 size={22} aria-hidden="true" /></span>
+      <div><h2 id={titleId}>{category ? 'Editar categoría' : 'Nueva categoría'}</h2>
+        <p id={descriptionId}>Organiza los productos que aparecen en tu carta.</p></div>
+      <button type="button" className="rp-icon-button" aria-label="Cerrar modal" onClick={onCancel}><X size={19} aria-hidden="true" /></button>
+    </header>
+    <CategoryForm category={category} categories={categories} onCancel={onCancel} onSave={onSave} />
+  </dialog>
 }
 
 export function AdminCategories({ categories, dishes, onReorder, onEdit, onDelete, onCreate }) {

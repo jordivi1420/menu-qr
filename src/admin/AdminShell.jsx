@@ -1,3 +1,4 @@
+import { toast } from '../ui/toast-store.js'
 import { useEffect, useId, useRef, useState } from 'react'
 import {
   ArrowUpRight, BadgePercent, Bell, ChevronDown, ChevronRight, Layers3, LayoutDashboard, Maximize, Menu, Minimize,
@@ -10,6 +11,8 @@ import { APP_NAME } from '../app-brand.js'
 import BrandLogo from './BrandLogo.jsx'
 import DataTable, { TableStatus } from './DataTable.jsx'
 import './admin-shell.css'
+import useAdminPreference from './useAdminPreference.js'
+import { SidebarPreferenceContext } from './sidebar-preference.js'
 
 const themeKey = 'cartaviva:admin:theme'
 const readKey = 'cartaviva:admin:activity-read'
@@ -214,7 +217,11 @@ function RestaurantProfile({ restaurant, theme, onTheme, fullscreen, supported, 
   </>
 }
 
-export default function AdminShell({ restaurant, section, editing, collapsed, setCollapsed, query, onQueryChange, onSearch, onNavigate, activity = [], workspace = false, children }) {
+export default function AdminShell({ restaurant, section, editing, query, onQueryChange, onSearch, onNavigate, activity = [], workspace = false, children }) {
+  // Only the shell (and the settings consumer) subscribes to this preference.
+  const [collapsed, setCollapsed] = useAdminPreference(
+    workspace ? 'cartaviva:editor:sidebar-collapsed' : 'menuqr:sidebar:collapsed', workspace, [true, false],
+  )
   const drawer = useRef(null)
   const trigger = useRef(null)
   const navigatedInDrawer = useRef(false)
@@ -226,7 +233,6 @@ export default function AdminShell({ restaurant, section, editing, collapsed, se
   const [tip, setTip] = useState(null)
   const [theme, setTheme] = useState(readTheme)
   const [fullscreen, setFullscreen] = useState(() => Boolean(document.fullscreenElement))
-  const [fullscreenError, setFullscreenError] = useState('')
   const fullscreenSupported = Boolean(document.fullscreenEnabled && document.documentElement.requestFullscreen)
   const searchProps = { query, onQueryChange, onSearch }
   const ContentFrame = workspace ? 'div' : 'main'
@@ -287,11 +293,10 @@ export default function AdminShell({ restaurant, section, editing, collapsed, se
   }
 
   async function toggleFullscreen() {
-    setFullscreenError('')
     try {
       if (document.fullscreenElement) await document.exitFullscreen()
       else await document.documentElement.requestFullscreen()
-    } catch { setFullscreenError('El navegador no permitió cambiar a pantalla completa.') }
+    } catch { toast.error('El navegador no permitió cambiar a pantalla completa.') }
   }
 
   return <div className={`restaurant-panel admin-panel${collapsed ? ' admin-collapsed' : ''}${workspace ? ' admin-panel-workspace' : ''}`} data-theme={theme}>
@@ -339,10 +344,8 @@ export default function AdminShell({ restaurant, section, editing, collapsed, se
           <RestaurantProfile restaurant={restaurant} theme={theme} onTheme={toggleTheme} fullscreen={fullscreen}
             supported={fullscreenSupported} onFullscreen={toggleFullscreen} onNavigate={onNavigate} workspace={workspace} />
         </div>
-        {fullscreenError && <div className="admin-header-status" role="status">{fullscreenError}<button className="admin-top-icon" type="button"
-          aria-label="Cerrar aviso" onClick={() => setFullscreenError('')}><X size={17} aria-hidden="true" /></button></div>}
       </header>
-      <ContentFrame className="admin-main" id="panel-content" tabIndex={-1}>{children}</ContentFrame>
+      <ContentFrame className="admin-main" id="panel-content" tabIndex={-1}><SidebarPreferenceContext.Provider value={{ collapsed, setCollapsed }}>{children}</SidebarPreferenceContext.Provider></ContentFrame>
     </div>
     <dialog ref={drawer} className="admin-mobile-drawer" aria-label="Menú del panel"
       onClose={() => {

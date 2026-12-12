@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft, BookmarkPlus, Check, CircleAlert, ClipboardPaste, Ellipsis, Eye, FilePlus2, Grid2X2,
+  ArrowLeft, BookmarkPlus, ClipboardPaste, Ellipsis, Eye, FilePlus2, Grid2X2,
   History, Image, Layers3, LayoutTemplate, Magnet, Maximize2, Minus, Monitor, PanelLeft, Plus, Redo2, RotateCcw,
-  Save, Scan, Send, Shapes, SlidersHorizontal, Smartphone, Tablet, Type, Undo2, Utensils, WandSparkles, X,
+  Save, Scan, Send, Shapes, SlidersHorizontal, Smartphone, Tablet, Type, Undo2, Utensils, WandSparkles,
 } from 'lucide-react';
 import BrandLogo from '../admin/BrandLogo.jsx';
 import { DESIGN_GALLERY_PATH } from '../app-routes.js';
@@ -334,7 +334,6 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
         </div>
       </aside>}
     </div>
-    {editor.notice && <div className={`ge-notice ge-notice-${editor.notice.type}`}><div role={editor.notice.type === 'error' ? 'alert' : 'status'}>{editor.notice.type === 'error' ? <CircleAlert size={18} aria-hidden="true" /> : <Check size={18} aria-hidden="true" />}<span>{editor.notice.text}</span></div><IconAction label="Cerrar aviso" icon={X} onClick={editor.dismissNotice} /></div>}
     {action && <EditorDialog kind={action} close={() => setAction(null)} apply={confirm} />}
   </div>;
 }

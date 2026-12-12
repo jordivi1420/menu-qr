@@ -1,3 +1,4 @@
+import { notifyToast } from '../ui/toast-store.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { notifyAdmin } from '../admin/admin-activity.js'
 import { newId } from '../menu-data.js'
@@ -37,7 +38,6 @@ export default function useGraphicEditor({ data, updateData, templateId }) {
   const [pageId, setPageId] = useState(() => document.pages[0].id)
   const [device, setDevice] = useState(() => window.innerWidth < 680 ? 'mobile' : 'desktop')
   const [selectedIds, selectIds] = useState([])
-  const [notice, setNotice] = useState(null)
   const current = useRef(document)
   const historyRef = useRef({ past: [], future: [] })
   const clipboard = useRef([])
@@ -52,7 +52,7 @@ export default function useGraphicEditor({ data, updateData, templateId }) {
     if (!initialTemplate.current) return
     initialTemplate.current = null
     if (!updateData((latest) => storeGraphic(latest, current.current))) {
-      setNotice({ type: 'error', text: saveError })
+      notifyToast({ type: 'error', text: saveError })
       return
     }
     const url = new URL(window.location.href)
@@ -72,7 +72,7 @@ export default function useGraphicEditor({ data, updateData, templateId }) {
       }
     })) {
       lastWriteError.current ||= saveError
-      setNotice({ type: 'error', text: lastWriteError.current })
+      notifyToast({ type: 'error', text: lastWriteError.current })
       return false
     }
     current.current = next
@@ -81,7 +81,7 @@ export default function useGraphicEditor({ data, updateData, templateId }) {
     setPageId(active.id)
     const resolved = resolveGraphicPage(active, device, next.mode)
     selectIds((ids) => ids.filter((id) => resolved.objects.some((object) => object.id === id)))
-    if (label) setNotice({ type: 'success', text: label })
+    if (label) notifyToast({ type: 'success', text: label })
     return true
   }
 
@@ -192,7 +192,7 @@ export default function useGraphicEditor({ data, updateData, templateId }) {
   function copy() {
     clipboard.current = structuredClone(activeObjects())
     if (!clipboard.current.length) return false
-    setNotice({ type: 'success', text: 'Selección copiada.' })
+    notifyToast({ type: 'success', text: 'Selección copiada.' })
     return true
   }
 
@@ -328,7 +328,7 @@ export default function useGraphicEditor({ data, updateData, templateId }) {
   function restorePublished() {
     const next = currentGraphic(data, { draft: false })
     if (equal(next, current.current)) {
-      setNotice({ type: 'success', text: 'El borrador ya coincide con la carta publicada.' })
+      notifyToast({ type: 'success', text: 'El borrador ya coincide con la carta publicada.' })
       return true
     }
     return commit(next, 'Restaurar versión publicada', next.pages[0].id, 'Versión publicada recuperada en el borrador.')
@@ -338,12 +338,12 @@ export default function useGraphicEditor({ data, updateData, templateId }) {
     const next = current.current
     const snapshot = graphicSnapshot(next, data.dishes)
     if (!updateData((latest) => storePublishedGraphic(storeGraphic(latest, snapshot), snapshot))) {
-      setNotice({ type: 'error', text: saveError })
+      notifyToast({ type: 'error', text: saveError })
       return false
     }
     current.current = snapshot
     setDocument(snapshot)
-    setNotice({ type: 'success', text: 'Carta publicada. El enlace y el código QR siguen activos.' })
+    notifyToast({ type: 'success', text: 'Carta publicada. El enlace y el código QR siguen activos.' })
     notifyAdmin('Se publicó el diseño de la carta digital.')
     return true
   }
@@ -353,10 +353,10 @@ export default function useGraphicEditor({ data, updateData, templateId }) {
     if (!name) return false
     const record = { id: `personal-${newId()}`, name, document: { ...current.current, name } }
     if (!updateData((latest) => ({ ...latest, designEditor: { ...latest.designEditor, graphicTemplates: [...getCustomGraphics(latest), record] } }))) {
-      setNotice({ type: 'error', text: saveError })
+      notifyToast({ type: 'error', text: saveError })
       return false
     }
-    setNotice({ type: 'success', text: `Plantilla «${name}» guardada.` })
+    notifyToast({ type: 'success', text: `Plantilla «${name}» guardada.` })
     return true
   }
 
@@ -402,6 +402,6 @@ export default function useGraphicEditor({ data, updateData, templateId }) {
     undo: () => travel('undo'), redo: () => travel('redo'),
     canUndo: historyRef.current.past.length > 0, canRedo: historyRef.current.future.length > 0,
     history: historyRef.current.past.map(({ label }, index, all) => ({ label, active: index === all.length - 1 })),
-    dirty, notice, dismissNotice: () => setNotice(null), createVariant, resetVariant,
+    dirty, createVariant, resetVariant,
   }
 }

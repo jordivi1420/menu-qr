@@ -1,12 +1,14 @@
+import { notifyToast } from './ui/toast-store.js'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Check, CircleAlert, Plus, X } from 'lucide-react'
+import { ArrowLeft, Plus } from 'lucide-react'
 import { DESIGN_EDITOR_PATH } from './app-routes.js'
 import AdminShell, { panelHref, panelSections } from './admin/AdminShell.jsx'
+import { GallerySkeleton, OverviewSkeleton, SectionSkeleton } from './admin/LoadingSkeleton.jsx'
 import AdminContextPanel from './admin/AdminContextPanel.jsx'
 import AdminPreferences from './admin/AdminPreferences.jsx'
 import { AdminDigitalMenu, MenuOperations } from './admin/AdminOverview.jsx'
 import { notifyAdmin, useAdminActivity } from './admin/admin-activity.js'
-import { AdminCategories, CategoryForm, DeleteDialog, RestaurantForm } from './admin/AdminSettings.jsx'
+import { AdminCategories, CategoryDialog, DeleteDialog, RestaurantForm } from './admin/AdminSettings.jsx'
 import useAdminPreference from './admin/useAdminPreference.js'
 import useMenuQR from './admin/useMenuQR.js'
 import { graphicSnapshot, storePublishedGraphic } from './graphic/graphic-publication.js'
@@ -25,10 +27,6 @@ function openGalleryEditor(id) {
   const params = new URLSearchParams({ desde: 'biblioteca' })
   if (id) params.set('plantilla', id)
   window.location.assign(`${DESIGN_EDITOR_PATH}?${params}`)
-}
-
-function SectionLoading() {
-  return <p className="admin-loading-summary" role="status">Cargando sección…</p>
 }
 
 const headings = {
@@ -67,14 +65,12 @@ function getDependencyError(catalog, type, item) {
 export default function RestaurantPanel({ data, updateData }) {
   const [route, setRoute] = useState(getRoute)
   const [editor, setEditor] = useState(null)
+  const [categoryDialog, setCategoryDialog] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
-  const [notice, setNotice] = useState(null)
   const [selectedId, setSelectedId] = useState(null)
   const [contextOpen, setContextOpen] = useState(false)
   const [query, setQuery] = useState(route.query)
   const activity = useAdminActivity()
-  // The existing sidebar preference remains readable after renaming the product.
-  const [sidebarCollapsed, setSidebarCollapsed] = useAdminPreference('menuqr:sidebar:collapsed', false, [true, false])
   const [contextCollapsed, setContextCollapsed] = useAdminPreference('cartaviva:context:collapsed', false, [true, false])
   const [view, setView] = useAdminPreference('cartaviva:catalog:view', 'grid', ['grid', 'table'])
   const closeContext = useCallback(() => setContextOpen(false), [])
@@ -84,7 +80,7 @@ export default function RestaurantPanel({ data, updateData }) {
   const { section, availability } = route
   const { restaurant, categories, dishes } = data
   const inProducts = section === 'dishes' || section === 'campaigns'
-  const qr = useMenuQR((type, text) => setNotice({ type, text }))
+  const qr = useMenuQR((type, text) => notifyToast({ type, text }))
   const focusPageHeading = useCallback((node) => {
     if (!node || !restoreHeading.current) return
     restoreHeading.current = false
@@ -102,8 +98,9 @@ export default function RestaurantPanel({ data, updateData }) {
       const next = getRoute()
       setRoute(next)
       setEditor(null)
+      setCategoryDialog(null)
       setDeleteTarget(null)
-      setNotice(null)
+
       setSelectedId(null)
       setQuery(next.query)
       setContextOpen(false)
@@ -127,7 +124,8 @@ export default function RestaurantPanel({ data, updateData }) {
     restoreHeading.current = true
     setRoute({ section: next, availability: filter })
     setEditor(null)
-    setNotice(null)
+    setCategoryDialog(null)
+
     setContextOpen(false)
     setSelectedId(null)
     setQuery(search)
@@ -148,7 +146,7 @@ export default function RestaurantPanel({ data, updateData }) {
         throw error
       }
     })
-    setNotice(saved ? { type: 'success', text: message } : {
+    notifyToast(saved ? { type: 'success', text: message } : {
       type: 'error', text: issue || 'No se pudo guardar el cambio. Revisa si el navegador tiene espacio disponible y vuelve a intentarlo.',
     })
     if (saved) notifyAdmin(message)
@@ -163,46 +161,45 @@ export default function RestaurantPanel({ data, updateData }) {
   function openEditor(item = null, initialFocus) {
     restoreHeading.current = true
     setEditor({ item, initialFocus })
-    setNotice(null)
+
     setContextOpen(false)
   }
 
   function createProduct(type = 'simple') {
-    if (!categories.length) {
-      navigate('categories')
-      openEditor()
-      return
-    }
     if (!inProducts) navigate('dishes')
     restoreHeading.current = true
     setEditor({ item: null, initialType: type })
-    setNotice(null)
+
     setContextOpen(false)
   }
 
   function closeEditor() {
     restoreHeading.current = true
     setEditor(null)
-    setNotice(null)
+
+  }
+
+  function saveCategory(item, editing = false) {
+    return save((current) => {
+      if (editing && !current.categories.some(({ id }) => id === item.id)) throw new PanelError('Esta categoría ya no está disponible.')
+      if (current.categories.some(({ id, name }) => id !== item.id && name.localeCompare(item.name, 'es', { sensitivity: 'base' }) === 0)) {
+        throw new PanelError('Ya existe una categoría con ese nombre.')
+      }
+      return { ...current, categories: editing ? current.categories.map((entry) => entry.id === item.id ? item : entry) : [...current.categories, item] }
+    }, 'Categoría guardada.')
   }
 
   function saveItem(item) {
     const editing = Boolean(editor.item)
-    const collection = inProducts ? 'dishes' : 'categories'
-    const noun = inProducts ? 'Producto guardado.' : 'Categoría guardada.'
     const saved = save((current) => {
-      if (editing && !current[collection].some(({ id }) => id === item.id)) throw new PanelError('Este registro ya no está disponible para editar.')
-      if (inProducts) {
-        const error = validateProduct(item, current.dishes)
-        if (error) throw new PanelError(error)
-        if (!current.categories.some(({ id }) => id === item.categoryId)) throw new PanelError('La categoría ya no está disponible. Elige otra categoría.')
-      } else if (current.categories.some(({ id, name }) => id !== item.id && name.localeCompare(item.name, 'es', { sensitivity: 'base' }) === 0)) {
-        throw new PanelError('Ya existe una categoría con ese nombre.')
-      }
+      if (editing && !current.dishes.some(({ id }) => id === item.id)) throw new PanelError('Este registro ya no está disponible para editar.')
+      const error = validateProduct(item, current.dishes)
+      if (error) throw new PanelError(error)
+      if (!current.categories.some(({ id }) => id === item.categoryId)) throw new PanelError('La categoría ya no está disponible. Elige otra categoría.')
       return {
-        ...current, [collection]: editing ? current[collection].map((entry) => entry.id === item.id ? item : entry) : [...current[collection], item],
+        ...current, dishes: editing ? current.dishes.map((entry) => entry.id === item.id ? item : entry) : [...current.dishes, item],
       }
-    }, noun)
+    }, 'Producto guardado.')
     if (saved) {
       restoreHeading.current = true
       setEditor(null)
@@ -251,7 +248,7 @@ export default function RestaurantPanel({ data, updateData }) {
   function confirmDelete(type, item) {
     const error = getDependencyError(dishes, type, item)
     if (error) {
-      setNotice({ type: 'error', text: error })
+      notifyToast({ type: 'error', text: error })
       return
     }
     deletingButton.current = document.activeElement
@@ -278,7 +275,7 @@ export default function RestaurantPanel({ data, updateData }) {
   }
 
   const newLabels = { simple: 'Nuevo producto', variant: 'Nuevo producto', combo: 'Nuevo combo', promotion: 'Nueva promoción' }
-  const editorHeading = inProducts ? editor?.item ? 'Editar producto' : newLabels[editor?.initialType || 'simple'] : editor?.item ? 'Editar categoría' : 'Nueva categoría'
+  const editorHeading = editor?.item ? 'Editar producto' : newLabels[editor?.initialType || 'simple']
   const title = editor ? editorHeading : panelSections[section].title
   const qrProps = { ...qr, openSection: () => navigate('qr') }
   const deleteCount = deleteTarget?.type === 'category' ? dishes.filter(({ categoryId }) => categoryId === deleteTarget.item.id).length : 0
@@ -289,9 +286,9 @@ export default function RestaurantPanel({ data, updateData }) {
   const layout = `admin-board${hasContext ? ' admin-board-context' : ''}${contextCollapsed ? ' admin-board-context-collapsed' : ''}`
 
   return <AdminShell restaurant={restaurant} section={section} editing={Boolean(editor)} onNavigate={navigate}
-    collapsed={sidebarCollapsed} setCollapsed={setSidebarCollapsed} query={query} onQueryChange={setQuery} activity={activity}
+    query={query} onQueryChange={setQuery} activity={activity}
     onSearch={() => { if (section !== 'dishes' || editor) navigate('dishes', '', query) }}>
-    <div className={`admin-content admin-content-${section} ${layout}`}>
+    <div className={`admin-content admin-content-${section} ${layout}${inProducts && editor ? ' admin-content-product-editor' : ''}`}>
       <div className="admin-main-column">
       {editor && <button className="rp-back" type="button" onClick={closeEditor}><ArrowLeft size={17} aria-hidden="true" />Volver a {panelSections[section].title.toLocaleLowerCase('es')}</button>}
       {section !== 'overview' && <header className="admin-page-header">
@@ -299,17 +296,12 @@ export default function RestaurantPanel({ data, updateData }) {
         {!editor && section === 'dishes' && <div className="admin-page-actions">
           <button type="button" className="rp-button rp-primary" onClick={() => createProduct()}><Plus size={18} aria-hidden="true" /> Nuevo producto</button>
         </div>}
-        {!editor && section === 'categories' && <button type="button" className="rp-button rp-primary" onClick={() => openEditor()}>
+        {!editor && section === 'categories' && <button type="button" className="rp-button rp-primary" onClick={() => setCategoryDialog({ item: null })}>
           <Plus size={18} aria-hidden="true" /> Nueva categoría
         </button>}
       </header>}
 
-      {notice && <div className={`rp-notice rp-notice-${notice.type}`} role={notice.type === 'error' ? 'alert' : 'status'}>
-        {notice.type === 'error' ? <CircleAlert size={18} aria-hidden="true" /> : <Check size={18} aria-hidden="true" />}
-        <span>{notice.text}</span><button type="button" className="rp-icon-button" onClick={() => setNotice(null)} aria-label="Cerrar mensaje"><X size={17} aria-hidden="true" /></button>
-      </div>}
-
-      {section === 'overview' && <Suspense fallback={<p className="admin-loading-summary" role="status">Cargando el resumen…</p>}>
+      {section === 'overview' && <Suspense fallback={<OverviewSkeleton />}>
         <AnalyticsOverview data={data} heading={overviewHeading}>
           <MenuOperations data={data} qr={qrProps} onNavigate={navigate} />
         </AnalyticsOverview>
@@ -318,18 +310,18 @@ export default function RestaurantPanel({ data, updateData }) {
         mode={section === 'campaigns' ? 'campaigns' : 'products'} initialAvailability={availability} onCreate={createProduct}
         query={query} onQueryChange={setQuery} view={view} onViewChange={setView} selectedId={selectedDish?.id} onSelect={selectDish}
         onEdit={openEditor} onDelete={(dish) => confirmDelete('dish', dish)} onToggle={toggleDish} onBulkAvailability={bulkAvailability} onQuickPrice={quickPrice} /></div>}
-      {inProducts && editor && <Suspense fallback={<SectionLoading />}>
-        <ProductForm dish={editor.item} categories={categories} products={dishes} menuData={data} initialType={editor.initialType} initialFocus={editor.initialFocus} onCancel={closeEditor} onSave={saveItem} />
+      {inProducts && editor && <Suspense fallback={<SectionSkeleton />}>
+        <ProductForm dish={editor.item} categories={categories} products={dishes} menuData={data} initialType={editor.initialType} initialFocus={editor.initialFocus} onCancel={closeEditor} onSave={saveItem} onSaveCategory={saveCategory} />
       </Suspense>}
-      {section === 'categories' && (editor ? <CategoryForm category={editor.item} categories={categories} onCancel={closeEditor} onSave={saveItem} /> :
-        <AdminCategories categories={categories} dishes={dishes} onReorder={reorderCategory} onEdit={openEditor} onDelete={(category) => confirmDelete('category', category)} onCreate={() => openEditor()} />)}
-      {section === 'designs' && <Suspense fallback={<SectionLoading />}>
+      {section === 'categories' && <AdminCategories categories={categories} dishes={dishes} onReorder={reorderCategory}
+        onEdit={(item) => setCategoryDialog({ item })} onDelete={(category) => confirmDelete('category', category)} onCreate={() => setCategoryDialog({ item: null })} />}
+      {section === 'designs' && <Suspense fallback={<GallerySkeleton />}>
         <GraphicGallery data={data} onOpenEditor={openGalleryEditor} onChoose={openGalleryEditor} onApply={applyGalleryTemplate} />
       </Suspense>}
-      {section === 'brand' && <Suspense fallback={<SectionLoading />}><BrandIdentity data={data} save={save} /></Suspense>}
+      {section === 'brand' && <Suspense fallback={<SectionSkeleton />}><BrandIdentity data={data} save={save} /></Suspense>}
       {section === 'restaurant' && <RestaurantForm restaurant={restaurant} onSave={(next) => save((current) => ({ ...current, restaurant: next }), 'Datos del restaurante guardados.')} />}
       {section === 'qr' && <AdminDigitalMenu data={data} qr={qrProps} onNavigate={navigate} />}
-      {section === 'settings' && <AdminPreferences view={view} setView={setView} sidebarCollapsed={sidebarCollapsed} setSidebarCollapsed={setSidebarCollapsed}
+      {section === 'settings' && <AdminPreferences view={view} setView={setView}
         contextCollapsed={contextCollapsed} setContextCollapsed={setContextCollapsed} />}
       </div>
       {hasContext && <AdminContextPanel key={section} title="Detalle del producto"
@@ -337,6 +329,12 @@ export default function RestaurantPanel({ data, updateData }) {
         <ProductInspector key={selectedDish?.id} dish={selectedDish} dishes={dishes} categories={categories} onEdit={openEditor} onToggle={toggleDish} onQuickPrice={quickPrice} />
       </AdminContextPanel>}
     </div>
+    {categoryDialog && <CategoryDialog category={categoryDialog.item} categories={categories} onCancel={() => setCategoryDialog(null)}
+      onSave={(item) => {
+        if (!saveCategory(item, Boolean(categoryDialog.item))) return false
+        setCategoryDialog(null)
+        return true
+      }} />}
     {deleteTarget && <DeleteDialog target={deleteTarget} count={deleteCount} onCancel={cancelDelete} onConfirm={deleteItem} />}
   </AdminShell>
 }

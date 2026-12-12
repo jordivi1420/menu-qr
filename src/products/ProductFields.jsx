@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown, ImagePlus, Plus, Star, Trash2, UploadCloud } from 'lucide-react';
 import CurrencyInput from '../admin/CurrencyInput.jsx';
+import { toast } from '../ui/toast-store.js';
 import { readImage } from '../menu-data.js';
 
 export function numericEntry(value) {
@@ -84,8 +85,11 @@ export function PhotoUploader({ label, multiple = false, onUpload, onUploadState
         catch (failure) { rejected = failure.message || 'No se pudo abrir una imagen.'; }
       }
       if (mounted.current) {
-        if (images.length) onUpload(multiple ? images : images[0]);
-        if (rejected) setError(rejected);
+        if (images.length) {
+          onUpload(multiple ? images : images[0]);
+          toast.success(images.length === 1 ? 'Imagen añadida al borrador.' : `${images.length} imágenes añadidas al borrador.`);
+        }
+        if (rejected) { setError(rejected); toast.warning(rejected); }
       }
     } finally {
       uploading.current = false;

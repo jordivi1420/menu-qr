@@ -1,3 +1,4 @@
+import { toast } from '../ui/toast-store.js'
 import { lazy, Suspense, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import {
   ArrowDownRight, ArrowUpRight, CalendarDays, ChevronDown, Download, Eye,
@@ -8,6 +9,7 @@ import { ANALYTICS_PERIODS, buildAnalyticsReport, downloadAnalyticsCsv } from '.
 import { MENU_PATH } from '../menu-data.js'
 import DataTable, { TableStatus } from './DataTable.jsx'
 import './analytics-overview.css'
+import { ChartsSkeleton } from './LoadingSkeleton.jsx'
 
 const AnalyticsChartGrid = lazy(() => import('./AnalyticsChartGrid.jsx'))
 
@@ -130,7 +132,10 @@ export default function AnalyticsOverview({ data, heading, children }) {
       </div>
       <div className="analytics-page-actions">
         <SelectControl label="Período del informe" icon={CalendarDays} value={period} options={ANALYTICS_PERIODS} onChange={setPeriod} />
-        <button className="rp-button rp-primary" type="button" onClick={() => downloadAnalyticsCsv(report)}><Download size={16} aria-hidden="true" /> Exportar CSV</button>
+        <button className="rp-button rp-primary" type="button" onClick={() => {
+          try { downloadAnalyticsCsv(report); toast.success('Informe CSV exportado.') }
+          catch { toast.error('No se pudo exportar el informe. Inténtalo de nuevo.') }
+        }}><Download size={16} aria-hidden="true" /> Exportar CSV</button>
       </div>
     </header>
     <AnalyticsIndicators metrics={report.metrics} />
@@ -142,7 +147,7 @@ export default function AnalyticsOverview({ data, heading, children }) {
       <p>Abre la carta en este navegador para registrar la primera visita.</p>
       <a href={MENU_PATH} target="_blank" rel="noopener" aria-label="Abrir la carta en otra pestaña">Abrir carta <ArrowUpRight size={15} aria-hidden="true" /></a>
     </aside>}
-    <Suspense fallback={<p className="admin-loading-summary" role="status">Cargando los gráficos…</p>}>
+    <Suspense fallback={<ChartsSkeleton />}>
       <AnalyticsChartGrid report={report} ranking={<Ranking ranking={report.ranking} />} />
     </Suspense>
     {children}

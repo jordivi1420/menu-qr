@@ -1,3 +1,4 @@
+import { notifyToast } from '../ui/toast-store.js'
 import { useMemo, useRef, useState } from 'react'
 import { notifyAdmin } from '../admin/admin-activity.js'
 import { newId } from '../menu-data.js'
@@ -14,7 +15,6 @@ const persistenceError = 'No se pudo guardar el diseño en este navegador. Revis
 export function useDesignEditor(data, updateData) {
   const [document, setDocument] = useState(() => getDraftDesign(data))
   const [selectedId, setSelectedId] = useState(null)
-  const [notice, setNotice] = useState(null)
   const history = useRef({ past: [], future: [] })
   const current = useRef(document)
   const published = useMemo(() => getPublishedDesign(data), [data.design, data.restaurant.color])
@@ -22,13 +22,13 @@ export function useDesignEditor(data, updateData) {
 
   function writeDraft(next, message) {
     if (!updateData((latest) => storeDraft(latest, next))) {
-      setNotice({ type: 'error', text: persistenceError })
+      notifyToast({ type: 'error', text: persistenceError })
       return false
     }
     current.current = next
     setDocument(next)
     setSelectedId((id) => next.blocks.some((block) => block.id === id) ? id : null)
-    setNotice(message ? { type: 'success', text: message } : null)
+    if (message) notifyToast({ type: 'success', text: message })
     return true
   }
 
@@ -143,10 +143,10 @@ export function useDesignEditor(data, updateData) {
 
   function publish() {
     if (!updateData((latest) => publishDocument(latest, current.current))) {
-      setNotice({ type: 'error', text: persistenceError })
+      notifyToast({ type: 'error', text: persistenceError })
       return false
     }
-    setNotice({ type: 'success', text: 'Diseño publicado. La carta ya muestra los cambios.' })
+    notifyToast({ type: 'success', text: 'Diseño publicado. La carta ya muestra los cambios.' })
     notifyAdmin('Se publicó el diseño de la carta digital.')
     return true
   }
@@ -154,7 +154,7 @@ export function useDesignEditor(data, updateData) {
   function saveCustom(value) {
     const name = value.trim().slice(0, 64)
     if (!name) {
-      setNotice({ type: 'error', text: 'Escribe un nombre para la plantilla.' })
+      notifyToast({ type: 'error', text: 'Escribe un nombre para la plantilla.' })
       return false
     }
     const copy = { id: newId(), name, document: current.current }
@@ -162,10 +162,10 @@ export function useDesignEditor(data, updateData) {
       ...latest,
       designEditor: { ...latest.designEditor, customTemplates: [...getCustomTemplates(latest), copy] },
     }))) {
-      setNotice({ type: 'error', text: persistenceError })
+      notifyToast({ type: 'error', text: persistenceError })
       return false
     }
-    setNotice({ type: 'success', text: `Plantilla «${name}» guardada.` })
+    notifyToast({ type: 'success', text: `Plantilla «${name}» guardada.` })
     return true
   }
 
@@ -176,6 +176,6 @@ export function useDesignEditor(data, updateData) {
     saveDraft: () => writeDraft(current.current, 'Borrador guardado.'),
     restoreOriginal: () => commit(getOriginalDesign(data, current.current), 'Diseño original restaurado en el borrador.'),
     restorePublished: () => commit(getPublishedDesign(data), 'Versión publicada restaurada en el borrador.'),
-    publish, saveCustom, notice, dirty,
+    publish, saveCustom, dirty,
   }
 }
