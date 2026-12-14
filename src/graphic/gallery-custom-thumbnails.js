@@ -19,13 +19,15 @@ export function getCustomGalleryItems(graphics, blocks) {
       if (!record?.id || !record.name || !(source === 'graphic' ? validGraphic : validBlocks)) continue
       const { width = 1000, height = 1250, background } = page || {}
       const ratio = width / height
+      const importedPdf = record.document.importedPdf === true
+      const preview = importedPdf && record.thumbnail?.src ? record.thumbnail : { width, height }
       items.push({
         id: record.id, name: record.name, document: record.document, source, custom: true,
-        style: 'Personalizado', cuisine: 'Personalizado', restaurantType: '', gastronomy: '',
+        style: importedPdf ? 'Importado de PDF' : 'Personalizado', cuisine: 'Personalizado', restaurantType: '', gastronomy: '',
         orientation: ratio > 1.04 ? 'Horizontal' : ratio < .96 ? 'Vertical' : 'Cuadrada',
         color: background || record.document.appearance?.background,
-        description: 'Diseño guardado en tu biblioteca.',
-        thumbnail: { width, height },
+        description: importedPdf ? 'Carta importada de PDF con capas editables.' : 'Diseño guardado en tu biblioteca.',
+        thumbnail: preview,
       })
     }
   }

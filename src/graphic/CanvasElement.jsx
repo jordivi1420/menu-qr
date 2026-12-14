@@ -1,15 +1,19 @@
-import { useId, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { productEventDetails, useVideoAnalytics } from '../analytics/PublicMenuAnalytics.jsx'
 import { ChefHat, Coffee, Croissant, Fish, Flame, ImageOff, Leaf, MapPin, Martini, Pizza, Play, Sparkles, Utensils } from 'lucide-react'
-import { formatProductPrice, videoSource } from '../menu-data.js'
+import { formatPrice, formatProductPrice, productVideoSource, videoSource } from '../menu-data.js'
 import { getProductPhoto, getProductPricing } from '../product-model.js'
 import { DishAction } from '../MenuInteraction.jsx'
 import { BrandMark } from '../shared.jsx'
 import { publicLink } from '../design/block-registry.js'
+import UploadedProductVideo from '../templates/UploadedProductVideo.jsx'
+import { graphicCatalogueLayout } from './graphic-catalogue-layout.js'
+import { pdfInkAppearance } from './pdf-import-layout.js'
 import { graphicBinding } from './graphic-model.js'
 import { graphicFont } from './graphic-fonts.js'
 import { safeGraphicImage } from './graphic-media.js'
 import './canvas-element.css'
+import './graphic-catalogue-layout.css'
 
 const icons = { coffee: Coffee, pizza: Pizza, fish: Fish, martini: Martini, leaf: Leaf, flame: Flame, croissant: Croissant, utensils: Utensils, 'map-pin': MapPin, 'chef-hat': ChefHat, sparkles: Sparkles }
 const priceFields = new Set(['price', 'variantPrice', 'promoPrice'])
@@ -87,16 +91,56 @@ export function inlineGraphicTextStyle(object, text) {
   return { ...style, ...gradientTextStyle(object, style.color), caretColor: style.color }
 }
 
-function GraphicText({ object, value }) {
+function GraphicText({ object, value, pdfInk }) {
   const effect = object.style?.effect
   const text = String(value ?? '')
   const { style, from } = displayedTextStyle(object, text)
+  const heading = useRef(null)
+  const crop = object.props?.pdfInk
+  const href = publicLink(object.props?.url || '')
+  const original = crop && pdfInk?.id === crop.pageId && crop.text === text && crop.appearance === pdfInkAppearance(object.style)
+    && !href && crop.width > 0 && crop.height > 0 && pdfInk.width > 0 && pdfInk.height > 0 && safeGraphicImage(pdfInk.src)
+  const fitTitle = Boolean(crop || object.props?.fitText) || object.props?.section === 'cover' && object.binding?.kind === 'restaurant' && object.binding.field === 'name'
+  const { height, width } = object
+  const { fontFamily, fontSize, fontWeight, letterSpacing, lineHeight, textTransform } = style
+  useLayoutEffect(() => {
+    const element = heading.current
+    if (!fitTitle || !element) return
+    let mounted = true
+    const fits = () => element.offsetHeight <= height && element.scrollWidth <= element.clientWidth
+    function fit() {
+      if (!mounted) return
+      element.style.overflowWrap = 'normal'
+      element.style.fontSize = `${fontSize}px`
+      if (fits()) return
+      let low = Math.min(8, fontSize)
+      let high = fontSize
+      while (high - low > .5) {
+        const size = (high + low) / 2
+        element.style.fontSize = `${size}px`
+        if (fits()) low = size
+        else high = size
+      }
+      element.style.fontSize = `${low}px`
+      if (element.scrollWidth > element.clientWidth) element.style.overflowWrap = 'break-word'
+    }
+    fit()
+    document.fonts?.ready.then(fit)
+    return () => { mounted = false }
+  }, [fitTitle, original, text, height, width, fontFamily, fontSize, fontWeight, letterSpacing, lineHeight, textTransform])
+  if (original) {
+    const position = (offset, sheet, part) => sheet === part ? 0 : offset * 100 / (sheet - part)
+    return <span className="graph-element__pdf-ink" style={{
+      backgroundImage: pdfInk.shared ? 'var(--graphic-pdf-ink)' : `url(${JSON.stringify(original)})`,
+      backgroundSize: `${pdfInk.width * 100 / crop.width}% ${pdfInk.height * 100 / crop.height}%`,
+      backgroundPosition: `${position(crop.x, pdfInk.width, crop.width)}% ${position(crop.y, pdfInk.height, crop.height)}%`,
+    }}><span className="sr-only">{text}</span></span>
+  }
   const content = from ? <><small className="graph-price-prefix">Desde</small> {text.slice(6)}</> : text
   if (effect === 'curved' && text) return <CurvedText object={object} text={text} style={style} />
   const Content = object.props?.semantic === 'heading' ? 'h2' : 'span'
-  const href = publicLink(object.props?.url || '')
   return (
-    <Content className="graph-element__text" style={style}>
+    <Content ref={heading} className="graph-element__text" data-fit-title={fitTitle || undefined} style={style}>
       <span style={gradientTextStyle(object, style.color)}>{href ? <a href={href}>{content}</a> : content}</span>
     </Content>
   )
@@ -144,9 +188,9 @@ function GraphicImage({ object, value, editing }) {
 }
 
 function GraphicVideo({ object, data, value, editing, thumbnail }) {
-  const source = videoSource(value || '')
-  const [playing, setPlaying] = useState(false)
   const product = object.binding?.kind === 'dish' ? data.dishes.find(dish => dish.id === object.binding.id) : null
+  const source = (object.binding?.field === 'video' && productVideoSource(product)) || videoSource(value || '')
+  const [playing, setPlaying] = useState(false)
   const category = product ? data.categories.find(item => item.id === product.categoryId) : null
   const analytics = useVideoAnalytics({
     ...productEventDetails(product, category),
@@ -161,7 +205,8 @@ function GraphicVideo({ object, data, value, editing, thumbnail }) {
       {editing || thumbnail ? <span className="graph-element__play" aria-hidden="true"><Play size={21} fill="currentColor" /></span>
         : !playing ? source.type === 'link' ? <a className="graph-element__play" href={source.url} target="_blank" rel="noreferrer" aria-label={label} onClick={() => analytics.request('link')}><Play size={21} fill="currentColor" /></a>
           : <button type="button" className="graph-element__play" onClick={() => { analytics.request(source.type); setPlaying(true) }} aria-label={label}><Play size={21} fill="currentColor" /></button>
-          : source.type === 'embed' ? <iframe src={source.url} title={label} referrerPolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
+          : source.type === 'upload' ? <UploadedProductVideo key={source.url} reference={source.url} label={label} onPlay={analytics.playNative} />
+            : source.type === 'embed' ? <iframe src={source.url} title={label} referrerPolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
             : <video src={source.url} controls autoPlay playsInline aria-label={label} onPlay={analytics.playNative} />}
     </span>
   )
@@ -231,11 +276,14 @@ function GraphicCatalog({ object, data, interactive, onDishOpen }) {
   const props = object.props || {}
   const style = canvasTextStyle(object.style || {})
   const columns = { gridTemplateColumns: `repeat(${Math.min(4, Math.max(1, Number(props.columns) || 1))}, minmax(0, 1fr))` }
+  const layout = graphicCatalogueLayout(object)
 
   function rows(products) {
     return products.map(dish => {
       const pricing = getProductPricing(dish, data.dishes)
       const photo = safeGraphicImage(getProductPhoto(dish, pricing))
+      const price = props.showPrices !== false ? formatProductPrice(dish, data.dishes) : ''
+      const from = layout && price.startsWith('Desde ')
       return <div className="graph-catalog-row" key={dish.id} data-menu-dish={interactive ? dish.id : undefined}
         data-menu-reveal={interactive ? 'dish' : undefined} data-analytics-category={interactive ? dish.categoryId : undefined}>
         {props.showPhotos !== false && photo && <img src={photo} alt="" loading="lazy" />}
@@ -243,7 +291,11 @@ function GraphicCatalog({ object, data, interactive, onDishOpen }) {
           {interactive ? <DishAction dish={{ ...dish, photo }} photos={props.showPhotos !== false} open={onDishOpen}>{dish.name}</DishAction> : <strong>{dish.name}</strong>}
           {props.showDescriptions !== false && dish.description && <p>{dish.description}</p>}
         </div>
-        {(props.showPrices !== false || !pricing.available) && <span className="graph-catalog-row__price">{props.showPrices !== false && formatProductPrice(dish, data.dishes)}{!pricing.available && <small>Agotado</small>}</span>}
+        {(price || !pricing.available) && <span className="graph-catalog-row__price">
+          {from ? <><small>Desde</small><span>{price.slice(6)}</span></> : price}
+          {layout && price && pricing.active !== false && pricing.originalPrice > pricing.price && <del>{formatPrice(pricing.originalPrice)}</del>}
+          {!pricing.available && <small>Agotado</small>}
+        </span>}
       </div>
     })
   }
@@ -259,30 +311,60 @@ function GraphicCatalog({ object, data, interactive, onDishOpen }) {
   const other = { name: 'Otros productos', products: [] }
   for (const dish of data.dishes) (sections.get(dish.categoryId) || other).products.push(dish)
   if (other.products.length) sections.set(null, other)
+  const populated = [...sections].filter(([, { products }]) => products.length)
+  if (object.style?.effect === 'category-label') {
+    return <span className="graph-catalog-cover-label" style={style}>{populated[0]?.[1].name || 'Carta'}</span>
+  }
+
+  function section([id, { name, products }]) {
+    return <section aria-label={name} data-menu-category={id || undefined} key={id ? `category-${id}` : 'unassigned'}>
+      <h2 className="graph-catalog-category" data-menu-reveal={interactive ? 'category' : undefined}>{name}</h2>
+      <div className="graph-catalog-grid" style={columns}>{rows(products)}</div>
+    </section>
+  }
+
+  if (layout) {
+    const sides = layout === 'plantain-split' && populated.filter(([, { name }]) => /^(acompa[ñn]amientos?|guarniciones?|extras?)(\s|$)/i.test(name.trim()))
+    const split = sides && sides.length > 0 && sides.length < populated.length
+    const palette = object.style
+    return <div className="graph-element__catalog graph-element__catalog--designed" data-graphic-catalog-flow style={{
+      ...style, fontFamily: '"DM Sans Variable", sans-serif', '--graphic-catalog-display': style.fontFamily,
+      '--graphic-catalog-category': palette.effectColor || style.color,
+      '--graphic-catalog-accent': palette.fill || style.color, '--graphic-catalog-paper': palette.background || '#fff8e7',
+      '--graphic-catalog-line': palette.borderColor || style.color,
+    }}>
+      <div className="graph-catalog-sections" data-layout={layout} data-split={split || undefined}>
+        {split ? <><div>{populated.filter(entry => !sides.includes(entry)).map(section)}</div><div>{sides.map(section)}</div></> : populated.map(section)}
+        {!populated.length && <p>La carta aún no tiene platos.</p>}
+      </div>
+      {!!populated.length && <p className="graph-catalog-currency">Precios en pesos colombianos (COP)</p>}
+    </div>
+  }
 
   return <div className="graph-element__catalog" style={style}>
-    {[...sections].map(([id, { name, products }]) => products.length > 0 && (
-      <section aria-label={name} data-menu-category={id || undefined} key={id ? `category-${id}` : 'unassigned'}>
-        <h2 className="graph-catalog-category" data-menu-reveal={interactive ? 'category' : undefined}>{name}</h2>
-        <div className="graph-catalog-grid" style={columns}>{rows(products)}</div>
-      </section>
-    ))}
+    {populated.map(section)}
     {!data.dishes.length && <span>La carta aún no tiene platos.</span>}
   </div>
 }
 
-export function CanvasElement({ object, data, editing = false, thumbnail = false, onDishOpen }) {
+export function CanvasElement({ object, data, editing = false, thumbnail = false, onDishOpen, pdfInk }) {
   const { props = {}, style = {}, type } = object
   const boundValue = graphicBinding(object, data)
   const interactive = !editing && !thumbnail && Boolean(onDishOpen)
   if (boundValue === null && !editing) return null
 
   let content
-  if (type === 'text') content = <GraphicText object={editing || thumbnail ? { ...object, props: { ...props, url: null } } : object} value={object.binding ? boundValue : props.text} />
+  if (type === 'text') content = <GraphicText object={editing || thumbnail ? { ...object, props: { ...props, url: null } } : object} value={object.binding ? boundValue : props.text} pdfInk={pdfInk} />
   if (type === 'image') content = <GraphicImage object={object} value={boundValue ?? props.src} editing={editing} />
   if (type === 'video') content = <GraphicVideo object={object} data={data} value={boundValue ?? props.url} editing={editing} thumbnail={thumbnail} />
   if (type === 'shape') content = <GraphicShape object={object} />
-  if (type === 'line') content = <span className="graph-element__line" aria-hidden="true" style={{ height: style.borderWidth || 1, background: style.borderColor || style.color || '#817361' }} />
+  if (type === 'line') {
+    const width = style.borderWidth || 1
+    const color = style.borderColor || style.color || '#817361'
+    content = <span className="graph-element__line" aria-hidden="true" style={{ height: width,
+      ...(props.dotted ? { borderTop: `${width}px dotted ${color}` } : { background: color }),
+    }} />
+  }
   if (type === 'icon') {
     const Icon = icons[props.icon] || Utensils
     content = <Icon className="graph-element__ornament" aria-hidden="true" style={{ color: style.color || style.fill || '#654c35' }} strokeWidth={1.55} />

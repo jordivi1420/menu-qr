@@ -20,6 +20,7 @@
 }
 
 .classic-paper {
+  --menu-content-width: 100%;
   position: relative;
   isolation: isolate;
   display: grid;

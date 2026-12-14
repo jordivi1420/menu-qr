@@ -49,7 +49,16 @@ service firebase.storage {
 
     match /restaurants/{id}/{area}/{file} {
       allow get: if mediaName(file) && (platform() || (verified() && restaurantAsset(id, area, false)));
-      allow create: if verified() && restaurantAsset(id, area, true) && stillImage(file, 5);
+      allow create: if verified() && restaurantAsset(id, area, true) && stillImage(file, 5)
+        && !file.matches('.*[.][mM][pP]4');
+    }
+
+    match /productVideoUploads/{id}/{area}/{file} {
+      allow create: if verified() && area in ['products', 'promotions'] && restaurantAsset(id, area, true)
+        && request.resource.size > 0 && request.resource.size <= 30 * 1024 * 1024
+        && ((request.resource.contentType == 'video/mp4' && file.matches('[a-f0-9]{32}[.]mp4'))
+          || (request.resource.contentType == 'video/quicktime' && file.matches('[a-f0-9]{32}[.]mov'))
+          || (request.resource.contentType == 'video/webm' && file.matches('[a-f0-9]{32}[.]webm')));
     }
 
     match /templateDrafts/{id}/{file} {

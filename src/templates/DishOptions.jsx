@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import { formatPrice, formatProductPrice } from '../menu-data.js'
+import { formatPrice, formatProductPrice, productVideoSource } from '../menu-data.js'
 import { getProductPhoto, getProductPricing, getProductReference, getPromotionSchedule, getVariantPricing } from '../product-model.js'
 import { DishPhoto } from './MenuMedia.jsx'
 import './inline-dish-options.css'
@@ -28,42 +28,13 @@ export function getProductListing(dish, products, date) {
   const lead = getProductPhoto(dish, pricing)
 
   return {
-    ...pricing, offer, lead, priceText: formatProductPrice(dish, products, date),
+    ...pricing, offer, lead, video: productVideoSource(dish), priceText: formatProductPrice(dish, products, date),
     actionDish: lead && lead !== dish.photo ? { ...dish, photo: lead } : dish,
   }
 }
 
 export function ProductOfferLabel({ label }) {
   return label ? <span className="menu-product-offer">{label}</span> : null
-}
-
-export function DishGallery({ photos, alt, children }) {
-  const [selection, setSelection] = useState(null)
-  const [loaded, setLoaded] = useState(null)
-  const lead = photos[0]
-  const active = selection?.lead === lead && photos.includes(selection.photo) ? selection.photo : lead
-  const hasLoaded = loaded?.photo === active
-
-  return (
-    <div className="menu-detail__visual">
-      <figure className="menu-detail__media" data-photo-loaded={hasLoaded || undefined} data-full-photo={hasLoaded && loaded.fullFrame || undefined}>
-        <DishPhoto key={active} src={active} className="menu-detail__photo" alt={alt} eager fallback onLoad={({ currentTarget }) => {
-          const ratio = currentTarget.naturalWidth / currentTarget.naturalHeight
-          setLoaded({ photo: active, fullFrame: ratio < .78 || ratio > 2.05 })
-        }} />
-      </figure>
-      {photos.length > 1 && (
-        <div className="menu-detail__thumbs" role="group" aria-label="Fotografías del plato">
-          {photos.map((src, index) => (
-            <button type="button" key={src} aria-label={`Fotografía ${index + 1}`} aria-pressed={active === src} onClick={() => setSelection({ lead, photo: src })}>
-              <DishPhoto src={src} alt="" fallback />
-            </button>
-          ))}
-        </div>
-      )}
-      {children}
-    </div>
-  )
 }
 
 export function VariantOptions({ dish, variants, variant, choose, photos, inline = false }) {

@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowLeft, ExternalLink, Play, ShoppingBag, X } from 'lucide-react'
-import { productEventDetails, useAnalytics, useVideoAnalytics } from '../analytics/PublicMenuAnalytics.jsx'
-import { formatPrice, videoSource } from '../menu-data.js'
+import { ArrowLeft, ShoppingBag } from 'lucide-react'
+import { productEventDetails, useAnalytics } from '../analytics/PublicMenuAnalytics.jsx'
+import { formatPrice, productVideoSource } from '../menu-data.js'
 import { useOrderCart } from '../orders/cart-context.js'
 import { getProductPricing, getValidVariants, getVariantPricing, PRODUCT_TYPES, variantLabel } from '../product-model.js'
-import { menuScroller, scrollWithinMenu } from '../usePublicDishNavigation.js'
+import { menuScroller } from '../usePublicDishNavigation.js'
 import {
-  ComboOptions, DishGallery, ModifierOptions, PromotionDetails, VariantOptions, resolveComboChoices, selectedDishVariant, selectedModifierOptions,
+  ComboOptions, ModifierOptions, PromotionDetails, VariantOptions, resolveComboChoices, selectedDishVariant, selectedModifierOptions,
 } from './DishOptions.jsx'
 import { DishPricing, getDishPriceBreakdown } from './DishPricing.jsx'
+import DishGallery from './DishGallery.jsx'
 import './menu-detail.css'
 import './inline-dish-detail.css'
 
@@ -24,7 +25,7 @@ function detailMotion(motion) {
       '--detail-duration': `${duration}ms`,
       '--detail-exit-duration': `${exitDuration}ms`,
       '--detail-offset': `${intensity * .24}px`,
-      '--detail-photo-scale': 1 + intensity * .00085,
+      '--detail-photo-scale': 1 - intensity * .00085,
     },
   }
 }
@@ -200,12 +201,7 @@ function DishDetailContent({ dish, category, settings, close, dialog, titleId, p
   const cart = useOrderCart()
   const track = useAnalytics()
   const recorded = useRef(false)
-  const videoAnalytics = useVideoAnalytics(productEventDetails(dish, category))
-  const player = useRef(null)
   const totalRef = useRef(null)
-  const playerId = useId()
-  const [play, setPlay] = useState(false)
-  const [videoFailed, setVideoFailed] = useState(false)
   const [variantId, setVariantId] = useState(null)
   const [comboChoices, setComboChoices] = useState({})
   const [modifierChoices, setModifierChoices] = useState({})
@@ -225,9 +221,9 @@ function DishDetailContent({ dish, category, settings, close, dialog, titleId, p
     variant?.photo, ...(dish.photos || []), dish.photo, pricing.reference?.photo,
   ].filter(Boolean))] : []
   const description = settings.showDescriptions && (variant?.description || dish.description)
-  const source = videoSource(dish.video)
+  const source = productVideoSource(dish)
   const price = pricing.priceAvailable ? formatPrice(selected.price + extraCost) : 'Precio no disponible'
-  const hasInfo = description || source || combo.length > 0 || dish.type === 'promotion' || dish.modifierGroups?.length > 0
+  const hasInfo = description || combo.length > 0 || dish.type === 'promotion' || dish.modifierGroups?.length > 0
 
   function chooseVariant(id) {
     const choice = variants.find(item => item.id === id)
@@ -243,52 +239,6 @@ function DishDetailContent({ dish, category, settings, close, dialog, titleId, p
     track('product_open', productEventDetails(dish, category))
   }, [track, dish, category])
 
-  useEffect(() => {
-    if (!play || !player.current) return
-    const panel = dialog?.current
-    if (!panel) {
-      scrollWithinMenu(player.current, { block: 'nearest' })
-      return
-    }
-    const overflow = player.current.getBoundingClientRect().bottom - panel.getBoundingClientRect().bottom + 16
-    if (overflow > 0) panel.scrollBy({ top: overflow })
-  }, [dialog, play])
-
-  const video = source && <div className="menu-detail__video">
-    {source.type === 'link' ? (
-      <a className="menu-video-action" href={source.url} target="_blank" rel="noreferrer" onClick={() => videoAnalytics.request('link')}>
-        <ExternalLink size={17} aria-hidden="true" /> Abrir video
-      </a>
-    ) : (
-      <>
-        <button type="button" className="menu-video-action" aria-expanded={play} aria-controls={playerId}
-          onClick={() => {
-            if (play) videoAnalytics.reset()
-            else videoAnalytics.request(source.type)
-            setPlay(!play)
-            setVideoFailed(false)
-          }}>
-          {play ? <><X size={17} aria-hidden="true" /> Ocultar video</> : <><Play size={17} aria-hidden="true" /> Reproducir video</>}
-        </button>
-        <div id={playerId} className="menu-detail__player" ref={player} hidden={!play}>
-          {play && (source.type === 'embed' ? (
-            <iframe className="menu-video" src={source.url} title={`Video de ${dish.name}`}
-              allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
-          ) : !videoFailed && (
-            <video className="menu-video" src={source.url} controls playsInline autoPlay aria-label={`Video de ${dish.name}`}
-              onPlay={videoAnalytics.playNative} onError={() => setVideoFailed(true)} />
-          ))}
-          {videoFailed && <p className="menu-video-feedback" role="status">No se pudo reproducir el video en este navegador.</p>}
-          {play && (source.type === 'embed' || videoFailed) && (
-            <a className="menu-video-source" href={dish.video} target="_blank" rel="noreferrer" onClick={() => videoAnalytics.request('link')}>
-              Abrir video en otra pestaña <ExternalLink size={14} aria-hidden="true" />
-            </a>
-          )}
-        </div>
-      </>
-    )}
-  </div>
-
   const toolbar = (
     <div className="menu-detail__toolbar">
       <button type="button" className="menu-detail__close" onClick={close} autoFocus={Boolean(dialog)}>
@@ -298,8 +248,8 @@ function DishDetailContent({ dish, category, settings, close, dialog, titleId, p
   )
   const title = <h2 id={titleId} data-menu-detail-heading tabIndex={dialog ? undefined : -1}>{dish.name}</h2>
   const categoryLabel = category && <span className="menu-detail__category">{category.name}</span>
-  const gallery = photos.length > 0 ? <DishGallery photos={photos} alt={dish.name}>{!dialog && video}</DishGallery>
-    : !dialog && video && <div className="menu-detail__visual">{video}</div>
+  const gallery = (photos.length > 0 || source) && <DishGallery photos={photos} name={dish.name} video={source}
+    videoLink={dish.video} analyticsDetails={productEventDetails(dish, category)} />
   const copy = description && <p className="menu-detail__description">{description}</p>
   const promotion = <PromotionDetails dish={dish} pricing={pricing} photos={settings.showPhotos} />
   const selections = <VariantOptions dish={dish} variants={variants} variant={variant} choose={chooseVariant}
@@ -348,7 +298,7 @@ function DishDetailContent({ dish, category, settings, close, dialog, titleId, p
   return (
     <>
       {toolbar}
-      <div className={`menu-detail__layout${photos.length ? ' menu-detail__layout--photo' : ''}`}>
+      <div className={`menu-detail__layout${gallery ? ' menu-detail__layout--photo' : ''}`}>
         <header className="menu-detail__summary">
           {title}
           <div className="menu-detail__meta">
@@ -374,7 +324,6 @@ function DishDetailContent({ dish, category, settings, close, dialog, titleId, p
           {components}
           {promotion}
           {modifiers}
-          {video}
           {order}
         </div>}
       </div>

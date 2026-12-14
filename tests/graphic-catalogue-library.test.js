@@ -63,9 +63,9 @@ function assertProductLayout(document, reference, data, item = pepperoni) {
 }
 
 const library = getGraphicTemplates(initial)
-test('the catalogue suite covers all 63 built-in templates exactly once', () => {
-  assert.equal(library.length, 63)
-  assert.equal(new Set(library.map(({ id }) => id)).size, 63)
+test('the catalogue suite covers all 64 built-in templates exactly once', () => {
+  assert.equal(library.length, 64)
+  assert.equal(new Set(library.map(({ id }) => id)).size, 64)
 })
 
 for (const { id } of library) {

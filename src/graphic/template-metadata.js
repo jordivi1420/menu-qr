@@ -2,6 +2,8 @@ import { editionTemplateMetadata } from './template-editions-metadata.js'
 
 // Metadatos estáticos de la biblioteca. Las páginas editables se crean al abrir una plantilla.
 export const graphicTemplateMetadata = [
+  {id: "margarita-donas", name: "Margarita · Donas y café", style: "Pastel", cuisine: "Cafetería", restaurantType: "Cafetería", gastronomy: "Repostería", color: "#ed699e", orientation: "Vertical", description: "Donas ilustradas, caligrafía de color frambuesa y una carta rosa de composición escalonada.",
+    thumbnail: { src: "/template-thumbnails/margarita-donas.webp", width: 468, height: 670 } },
   ...editionTemplateMetadata,
   {id: "seoul-street", name: "Seoul Street", style: "Cartel", cuisine: "Coreana", restaurantType: "Restaurante", gastronomy: "Coreana", color: "#171616", orientation: "Cuadrada", description: "Afiche urbano coreano de tinta negra, letras condensadas en crema y una fotografía enmarcada en rojo.",
     thumbnail: { src: "/template-thumbnails/seoul-street.webp", width: 540, height: 534 } },

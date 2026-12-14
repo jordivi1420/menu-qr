@@ -1,6 +1,7 @@
 .fast-menu {
   --fast-line: #e7c9aa;
   --fast-ink: #2e1f15;
+  --menu-content-width: min(100% - 64px, 1100px);
   min-height: 100%;
   color: var(--fast-ink);
   background: #fff4e4;
@@ -8,7 +9,7 @@
 }
 
 .fast-menu__shell {
-  width: min(100% - 64px, 1100px);
+  width: var(--menu-content-width);
   margin-inline: auto;
 }
 
@@ -246,7 +247,7 @@
 }
 
 @media (max-width: 760px) {
-  .fast-menu__shell { width: calc(100% - 32px); }
+  .fast-menu { --menu-content-width: calc(100% - 32px); }
   .fast-menu__mast { min-height: 52px; padding-block: 4px; }
   .fast-menu__logo { width: 36px; height: 36px; }
   .fast-menu__banner { min-height: 214px; }

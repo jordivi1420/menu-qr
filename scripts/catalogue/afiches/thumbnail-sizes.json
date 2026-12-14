@@ -1,0 +1,42 @@
+{
+  "doble-smash": {
+    "width": 480,
+    "height": 375
+  },
+  "pizza-de-barrio": {
+    "width": 480,
+    "height": 354
+  },
+  "brasa-guajira": {
+    "width": 480,
+    "height": 369
+  },
+  "perro-de-esquina": {
+    "width": 480,
+    "height": 378
+  },
+  "costa-crujiente": {
+    "width": 480,
+    "height": 372
+  },
+  "taco-de-medianoche": {
+    "width": 480,
+    "height": 373
+  },
+  "pollo-candela": {
+    "width": 480,
+    "height": 408
+  },
+  "arepa-de-la-casa": {
+    "width": 480,
+    "height": 393
+  },
+  "patacon-monumental": {
+    "width": 480,
+    "height": 320
+  },
+  "sandwich-club": {
+    "width": 480,
+    "height": 351
+  }
+}

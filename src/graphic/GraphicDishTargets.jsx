@@ -1,6 +1,6 @@
 import { useContext } from 'react'
 import { DishIndicators, InlineMenuDetails, dishMediaDescription } from '../MenuInteraction.jsx'
-import { videoSource } from '../menu-data.js'
+import { productVideoSource, videoSource } from '../menu-data.js'
 import { getProductPhoto, getProductPricing } from '../product-model.js'
 import { graphicBinding } from './graphic-model.js'
 
@@ -57,7 +57,8 @@ export function GraphicDishTargets({ page, objects, data, scale, onDishOpen, pho
     if (style?.opacity === 0) continue
     const rect = fit(objectBounds(object), page)
     if (rect.width < 1 || rect.height < 1) continue
-    if (type === 'catalog' || (type === 'video' && videoSource(graphicBinding(object, data) || props?.url)) || binding?.kind === 'category') reserved.push(rect)
+    const boundVideo = binding?.kind === 'dish' && binding.field === 'video' && productVideoSource(byId.get(binding.id))
+    if (type === 'catalog' || (type === 'video' && (boundVideo || videoSource(graphicBinding(object, data) || props?.url))) || binding?.kind === 'category') reserved.push(rect)
     if (binding?.kind !== 'dish' || !dishFields.has(binding.field) || !byId.has(binding.id) || props?.url) continue
     const value = graphicBinding(object, data)
     if (!value) continue

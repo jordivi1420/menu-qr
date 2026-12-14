@@ -1,10 +1,14 @@
 import { getApp } from 'firebase-admin/app'
 import { getStorage } from 'firebase-admin/storage'
-import { keyOf, requireThat } from './domain.js'
+import { DomainError, keyOf, requireThat } from './domain.js'
+import { MAX_PRODUCT_VIDEO_BYTES, PRODUCT_VIDEO_INPUT_TYPES, PRODUCT_VIDEO_MIME, ProductVideoValidationError } from './contract/product-video.js'
+import { isProductVideoUploadId, productVideoPath } from './contract/product-video-reference.js'
+import { prepareProductVideo } from './video-conversion.js'
 
 const assetPrefix = 'cv-storage:'
 const assetName = /^[a-zA-Z\d_-][a-zA-Z\d_.-]{0,157}$/
 const draftAreas = ['products', 'promotions', 'brand', 'editor', 'designs']
+const videoMetadata = { contentType: PRODUCT_VIDEO_MIME, cacheControl: 'private,no-store', metadata: { cartavivaVideo: '1' } }
 const has = (source, index, target) => source.subarray(index, index + target.length).equals(Buffer.from(target))
 
 export function imageType(bytes) {
@@ -78,13 +82,85 @@ async function copyImage(sourcePath, destinationPath, maxSize) {
   return `${assetPrefix}${destination}`
 }
 
+async function existingMetadata(file) {
+  try { return (await file.getMetadata())[0] }
+  catch (error) {
+    if (Number(error.code) === 404) return null
+    throw error
+  }
+}
+
+function videoSizeAllowed(size) {
+  return Number.isSafeInteger(Number(size)) && Number(size) > 0 && Number(size) <= MAX_PRODUCT_VIDEO_BYTES
+}
+
+function validatedVideoMetadata(metadata) {
+  return metadata?.contentType === PRODUCT_VIDEO_MIME && metadata.metadata?.cartavivaVideo === '1' && videoSizeAllowed(metadata.size)
+}
+
+export async function validateProductVideoUpload(restaurantId, area, uploadId, format = 'mp4') {
+  requireThat(isProductVideoUploadId(uploadId), 'No se reconoció el archivo de video.')
+  requireThat(typeof format === 'string' && Object.hasOwn(PRODUCT_VIDEO_INPUT_TYPES, format), 'Selecciona un video en formato MP4, MOV o WebM.')
+  const store = bucket()
+  const name = `${uploadId}.mp4`
+  const destination = `restaurants/${restaurantId}/${area}/${name}`
+  const result = store.file(destination)
+  const reference = `${assetPrefix}${destination}`
+  if (validatedVideoMetadata(await existingMetadata(result))) return { reference }
+  const stagedPath = `productVideoUploads/${restaurantId}/${area}/${uploadId}.${format}`
+  const metadata = await existingMetadata(store.file(stagedPath))
+  if (!metadata && validatedVideoMetadata(await existingMetadata(result))) return { reference }
+  requireThat(metadata && typeof metadata.generation === 'string', 'El video no terminó de cargarse. Vuelve a intentar.', 'failed-precondition')
+  const staged = store.file(stagedPath, { generation: metadata.generation })
+  const clean = () => staged.delete({ ignoreNotFound: true, ifGenerationMatch: metadata.generation }).catch(() => {})
+
+  try {
+    requireThat(videoSizeAllowed(metadata.size), 'El video debe pesar como máximo 30 MB.')
+    requireThat(metadata.contentType === PRODUCT_VIDEO_INPUT_TYPES[format] && !metadata.contentEncoding, 'Sube un video en formato MP4, MOV o WebM.')
+    const [bytes] = await staged.download({ decompress: false })
+    const normalized = await prepareProductVideo(bytes, format)
+    try {
+      await result.save(normalized, { resumable: false, preconditionOpts: { ifGenerationMatch: 0 }, metadata: videoMetadata })
+    } catch (error) {
+      if (Number(error.code) !== 412 || !validatedVideoMetadata(await existingMetadata(result))) throw error
+    }
+  } catch (error) {
+    if (error instanceof ProductVideoValidationError && error.code === 'timeout') {
+      throw new DomainError('deadline-exceeded', error.message)
+    }
+    if (error instanceof DomainError || error instanceof ProductVideoValidationError) await clean()
+    if (!(error instanceof ProductVideoValidationError)) throw error
+    throw new DomainError('invalid-argument', error.message)
+  }
+  await clean()
+  return { reference }
+}
+
+async function copyProductVideo(sourcePath, destinationPath) {
+  const store = bucket()
+  const metadata = await existingMetadata(store.file(sourcePath))
+  if (!validatedVideoMetadata(metadata) || typeof metadata.generation !== 'string') return null
+  const destination = destinationPath(metadata.generation)
+  const result = store.file(destination)
+  const [alreadyCopied] = await result.exists()
+  if (alreadyCopied) return `${assetPrefix}${destination}`
+  try {
+    await store.file(sourcePath, { generation: metadata.generation }).copy(result, {
+      contentType: PRODUCT_VIDEO_MIME, cacheControl: 'private,no-store', preconditionOpts: { ifGenerationMatch: 0 },
+    })
+  } catch (error) {
+    if (Number(error.code) !== 412) throw error
+  }
+  return `${assetPrefix}${destination}`
+}
+
 async function prepareAssets(value, prepare) {
   const references = [...storageReferences(value)]
   const mapped = new Map()
   for (let i = 0; i < references.length; i += 6) {
     await Promise.all(references.slice(i, i + 6).map(async reference => mapped.set(reference, await prepare(reference))))
   }
-  return { value: walk(value, reference => mapped.get(reference)), references: [...new Set(mapped.values())] }
+  return { value: walk(value, reference => mapped.get(reference)), references: [...new Set(mapped.values())].filter(Boolean) }
 }
 
 export function checkRestaurantReferences(value, restaurantId) {
@@ -100,6 +176,7 @@ export async function publishRestaurantAssets(value, restaurantId, slug) {
     const owned = ownedRestaurantAsset(reference, restaurantId)
     requireThat(owned, 'Un recurso pertenece a otro restaurante o a una plantilla privada.', 'permission-denied')
     const piece = `${owned.area}--${keyOf(owned.file).slice(0, 12)}--${owned.file}`.slice(0, 125)
+    if (productVideoPath(reference)) return copyProductVideo(reference.slice(assetPrefix.length), generation => `${destination}${generation}--${piece}`)
     return copyImage(reference.slice(assetPrefix.length), generation => `${destination}${generation}--${piece}`, 8 * 1024 * 1024)
   })
   return { data: result.value, assetFiles: result.references.filter(reference => reference.startsWith(`${assetPrefix}${destination}`)).map(reference => reference.slice(assetPrefix.length + destination.length)) }

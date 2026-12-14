@@ -2,12 +2,14 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { PanelLoading, MenuLoading } from '../admin/LoadingSkeleton.jsx'
 import { DESIGN_EDITOR_PATH } from '../app-routes.js'
 import { PublicMenuAnalytics } from '../analytics/PublicMenuAnalytics.jsx'
+import { hasLocalProductGuideVisit } from '../products/product-guide-preference.js'
 import AccessPage, { AccountFrame } from './AccessPage.jsx'
-import { firebaseEnabled } from './firebase.js'
+import { db, firebaseEnabled } from './firebase.js'
 import { useDocument, useSession } from './session.js'
 import { TenantContext } from './TenantContext.js'
 import { resolveEntitlements, toMillis } from './permissions.js'
 import { useCloudDraft } from './drafts.js'
+import { recordRestaurantProductGuideVisit } from './product-guide.js'
 import { usePublicationState } from './publication-state.js'
 import { loadRemoteTemplate, useRemoteCatalogue } from './catalogue.js'
 import { hydrateMedia, releaseMedia } from './media.js'
@@ -81,10 +83,17 @@ function Workspace({ restaurant, plan, route, session }) {
   const cloud = useCloudDraft(restaurant, entitlements.modules)
   const editor = route.startsWith(DESIGN_EDITOR_PATH)
   const catalogue = useRemoteCatalogue(entitlements.modules.has('designs') || entitlements.modules.has('editor'))
+  const canCreateProducts = entitlements.modules.has('products')
   const menuPath = `/menu/${restaurant.slug}`
   const canPublish = ['editor', 'designs', 'qr'].some(id => entitlements.modules.has(id))
   const publication = usePublicationState(restaurant, cloud.publicationDraft, canPublish)
   const tenant = { ...cloud, ...publication, catalogue, restaurant, plan, entitlements, menuPath, canPublish, signOut: session.signOut }
+
+  useEffect(() => {
+    if (canCreateProducts && hasLocalProductGuideVisit(restaurant.id)) {
+      recordRestaurantProductGuideVisit(db, restaurant.id).catch(() => { /* A later visit can retry the migration. */ })
+    }
+  }, [canCreateProducts, restaurant.id])
 
   if (editor && !entitlements.modules.has('editor')) return <AccountFrame title="Editor sin acceso" footer={<a className="saas-link" href="/panel?section=subscription">Consultar mi suscripción</a>}>
     <p>El editor visual no está habilitado para esta cuenta.</p>

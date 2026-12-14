@@ -8,6 +8,7 @@
 }
 
 .rustic-menu__shell {
+  --menu-content-width: 100%;
   width: min(100% - 56px, 900px);
   margin-inline: auto;
 }

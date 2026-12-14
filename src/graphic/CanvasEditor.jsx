@@ -606,7 +606,7 @@ export default function CanvasEditor({
                         }
                       }}
                     >
-                      <div className="gc-layer-content"><LiveElement object={object} data={data} editing onDishOpen={onDishOpen} /></div>
+                      <div className="gc-layer-content"><LiveElement object={object} data={data} editing pdfInk={page.pdfInk} onDishOpen={onDishOpen} /></div>
                       {frame && corners.map(({ key }) => <span className={`gc-frame-edge gc-frame-edge--${key}`} key={key} aria-hidden="true" />)}
                     </div>
                   )

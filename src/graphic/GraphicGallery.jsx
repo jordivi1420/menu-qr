@@ -143,7 +143,7 @@ const GalleryCard = memo(function GalleryCard({ item, customData, active, active
         <button className="graphic-catalogue-card__image" type="button"
           aria-label={compact ? `Abrir ${item.name} en el editor` : `Vista previa de ${item.name}`}
           onClick={() => (compact ? onOpen : onPreview)(item.id)}>
-          {item.custom
+          {item.custom && !item.thumbnail?.src
             ? <CustomThumbnail item={item} data={customData} priority={priority} />
             : <Thumbnail {...item.thumbnail} priority={priority} />}
           {!compact && <span className="graphic-catalogue-card__view" aria-hidden="true"><Eye size={15} /> Vista previa</span>}

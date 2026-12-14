@@ -1,4 +1,5 @@
 import { getProductPricing, normalizeProduct } from './product-model.js'
+import { productVideoPath } from '../functions/contract/product-video-reference.js'
 
 export const MENU_PATH = '/menu/sabor-guajiro'
 export const STORAGE_KEY = 'sabor-guajiro:carta:v1'
@@ -128,6 +129,13 @@ export function videoSource(value) {
   }
 
   return { type: /\.(mp4|webm|ogv|mov)$/i.test(url.pathname) ? 'video' : 'link', url: url.href }
+}
+
+export function productVideoSource(dish) {
+  const upload = typeof dish?.videoUpload === 'string' ? dish.videoUpload : ''
+  if (upload.startsWith('blob:')) return { type: 'video', url: upload }
+  if (productVideoPath(upload)) return { type: 'upload', url: upload }
+  return videoSource(dish?.video)
 }
 
 export async function readImage(file, { logo = false } = {}) {

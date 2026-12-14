@@ -1,11 +1,16 @@
-import { getBlob, ref, uploadBytes } from 'firebase/storage'
-import { storage } from './firebase.js'
+import { getBlob, ref, uploadBytes, uploadBytesResumable } from 'firebase/storage'
+import { MAX_PRODUCT_VIDEO_BYTES, PRODUCT_VIDEO_INPUT_TYPES, productVideoInputFormat } from '../../functions/contract/product-video.js'
+import { productVideoPath } from '../../functions/contract/product-video-reference.js'
+import { newId } from '../menu-data.js'
+import { invoke, storage } from './firebase.js'
 
 const prefix = 'cv-storage:'
 const imageSize = 5 * 1024 * 1024
 const safeImageTypes = { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/avif': 'avif' }
-const downloads = new Map()
-const originals = new Map()
+const imageCache = import.meta.hot?.data.imageCache ?? { downloads: new Map(), originals: new Map() }
+if (import.meta.hot) import.meta.hot.data.imageCache = imageCache
+const { downloads, originals } = imageCache
+const videoUploads = new WeakMap()
 
 export async function uploadImage(file, path) {
   const extension = safeImageTypes[file.type]
@@ -14,6 +19,42 @@ export async function uploadImage(file, path) {
   const destination = path.match(/\.(png|jpe?g|webp|avif)$/i) ? path : `${path}.${extension}`
   await uploadBytes(ref(storage, destination), file, { contentType: file.type })
   return prefix + destination
+}
+
+export async function uploadProductVideo(file, restaurantId, area) {
+  if (!file?.size || file.size > MAX_PRODUCT_VIDEO_BYTES) throw new Error('El video debe pesar como máximo 30 MB.')
+  const format = productVideoInputFormat(file)
+  if (!format) throw new Error('Selecciona un video en formato MP4, MOV o WebM.')
+  const scope = `${restaurantId}/${area}`
+  let upload = videoUploads.get(file)
+  if (upload?.scope !== scope) {
+    const uploadId = newId()
+    const pending = uploadBytesResumable(ref(storage, `productVideoUploads/${scope}/${uploadId}.${format}`), file, {
+      contentType: PRODUCT_VIDEO_INPUT_TYPES[format],
+    })
+    upload = { scope, uploadId, pending }
+    videoUploads.set(file, upload)
+  }
+  try { await upload.pending }
+  catch (error) {
+    if (videoUploads.get(file) === upload) videoUploads.delete(file)
+    throw error
+  }
+  try {
+    const { reference } = await invoke('validateProductVideo', { restaurantId, area, uploadId: upload.uploadId, format }, { timeout: 185_000 })
+    if (!productVideoPath(reference)) throw new Error('No pudimos guardar el video. Vuelve a intentar.')
+    return reference
+  } catch (error) {
+    if (['functions/invalid-argument', 'functions/failed-precondition'].includes(error.code) && videoUploads.get(file) === upload) videoUploads.delete(file)
+    throw error
+  }
+}
+
+export async function loadProductVideo(value) {
+  const path = productVideoPath(value)
+  if (!path || !storage) throw new Error('El video no está disponible.')
+  const blob = await getBlob(ref(storage, path), MAX_PRODUCT_VIDEO_BYTES)
+  return URL.createObjectURL(blob)
 }
 
 function mediaBlob(value) {
@@ -40,14 +81,22 @@ async function transform(value, map) {
 }
 
 export function hydrateMedia(value) {
-  return transform(value, text => text.startsWith(prefix) ? mediaBlob(text).catch(() => null) : text)
+  return transform(value, text => text.startsWith(prefix) && !productVideoPath(text) ? mediaBlob(text).catch(() => text) : text)
 }
 
 const inFlight = new Map()
 
-export function storeMedia(value, restaurantId, area) {
-  return transform(value, async text => {
-    if (originals.has(text)) return originals.get(text)
+export async function storeMedia(value, restaurantId, area) {
+  // Resolve previews back to their persisted references before starting any uploads.
+  const restored = await transform(value, text => {
+    if (!text.startsWith('blob:')) return text
+    const reference = originals.get(text)
+    if (reference) return reference
+    throw Object.assign(new Error('Recarga el panel para recuperar las imágenes del catálogo y vuelve a guardar.'), {
+      code: 'cartaviva/missing-media-reference',
+    })
+  })
+  return transform(restored, text => {
     if (!text.startsWith('data:image/')) return text
     const key = `${restaurantId}/${area}/${text}`
     if (!inFlight.has(key)) {

@@ -27,7 +27,7 @@
   padding-block-end: max(32px, env(safe-area-inset-bottom));
   scroll-margin-block-start: 12px;
 }
-.graph-menu .order-checkout { width: min(100%, var(--order-cover-width, 1040px)); }
+.graph-menu .order-checkout { width: min(100%, var(--menu-content-width, 1040px)); }
 .graph-menu:has(.order-checkout) .graph-menu__switch { visibility: hidden; }
 .order-checkout-toolbar { border-block-end: 1px solid var(--order-rule); margin-block-end: clamp(18px, 3vw, 28px); }
 .order-return { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--order-accent); font-size: .875rem; font-weight: 700; text-underline-offset: .24em; }

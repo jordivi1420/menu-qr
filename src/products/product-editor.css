@@ -58,6 +58,9 @@
 .pc-wizard-heading h2 { margin: 0; color: var(--admin-ink); font-size: 1.36rem; font-weight: 720; line-height: 1.18; letter-spacing: -.023em; }
 .pc-wizard-heading h2:focus { outline: none; }
 .pc-wizard-heading p { max-width: 60ch; margin: 5px 0 0; color: var(--admin-muted); font-size: .875rem; line-height: 1.48; }
+.pc-wizard-heading[data-action] { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; }
+.pc-wizard-heading[data-action] p { grid-column: 1 / -1; }
+.pc-editor .pc-guide-trigger { min-height: 44px; padding-inline: 9px; font-size: .8125rem; white-space: nowrap; }
 .pc-step-error { display: flex; align-items: center; gap: 8px; margin: 0; padding: 9px 11px; border: 1px solid var(--admin-danger-soft); border-radius: 8px; background: var(--admin-danger-soft); color: var(--admin-danger); font-size: .83rem; }
 .pc-step-error svg { flex: none; }
 .pc-section { display: grid; align-content: start; gap: 14px; min-width: 0; margin: 0; padding: 20px; border: 1px solid var(--admin-line, #e4e7e9); border-radius: var(--admin-radius, 12px); background: var(--admin-surface, #fff); }
@@ -70,6 +73,8 @@
 .pc-type-option:hover { border-color: var(--admin-accent); }
 .pc-type-option:has(input:checked) { border-color: var(--admin-accent); background: var(--admin-accent-soft); }
 .pc-type-option:focus-within { outline: 2px solid var(--admin-accent); outline-offset: 2px; }
+.pc-type-option.driver-active-element { border-color: var(--admin-accent); }
+.pc-type-option[data-product-type] { scroll-margin-block-start: calc(var(--admin-header-height, 60px) + 12px); }
 .pc-type-option input { width: 17px; height: 17px; margin-block-start: 3px; cursor: pointer; }
 .pc-type-option input:focus-visible { outline: none; }
 .pc-type-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 8px; background: var(--admin-bg); color: var(--admin-muted-on-bg); }
@@ -116,6 +121,14 @@
 .pc-upload-copy strong, .pc-upload-copy small { display: block; }
 .pc-upload-copy strong { font-size: .875rem; font-weight: 750; }
 .pc-upload-copy small { margin-top: 2px; color: var(--admin-muted, #69726e); font-size: .6875rem; }
+.pc-media-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.pc-media-heading h3, .pc-video > h3 { margin: 0; font-size: .875rem; font-weight: 700; }
+.pc-media-heading > span { color: var(--admin-muted); font-size: .75rem; }
+.pc-video { display: grid; gap: 10px; min-width: 0; padding-block-start: 14px; border-block-start: 1px solid var(--admin-line); }
+.pc-video-upload { display: grid; gap: 10px; min-width: 0; }
+.pc-video-upload .pc-upload-copy { flex: 1 1 210px; overflow-wrap: anywhere; }
+.pc-video-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 6px; }
+.pc-video-upload video { display: block; width: min(100%, 380px); aspect-ratio: 16 / 9; border-radius: 8px; background: var(--admin-bg); object-fit: contain; }
 .pc-photos { display: grid; gap: 9px; }
 .pc-photo-list { display: grid; width: 100%; grid-template-columns: repeat(auto-fill,minmax(110px,1fr)); gap: 7px; margin: 0; padding: 0; list-style: none; }
 .pc-photo-list li { display: grid; min-width: 0; align-content: start; overflow: hidden; border: 1px solid var(--admin-line, #e4e7e9); border-radius: 8px; background: var(--admin-bg, #f5f6f7); }
@@ -164,6 +177,7 @@
 .pc-review-preview .rp-button { justify-self: stretch; }
 .pc-detail-preview { display: contents; }
 .pc-editor-footer { position: sticky; inset-block-end: 0; z-index: 2; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 7px; padding: 10px 20px max(10px, env(safe-area-inset-bottom)); border-top: 1px solid var(--admin-line); border-radius: 0 0 var(--admin-radius) var(--admin-radius); background: var(--admin-surface); }
+.pc-editor[data-guide-active] .pc-editor-footer { position: static; }
 .pc-save-error { flex-basis: 100%; }
 .pc-footer-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin-inline-start: auto; }
 .pc-dish-metadata { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 5px; margin-top: 4px; }

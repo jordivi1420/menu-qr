@@ -110,7 +110,7 @@ function Attributes({ draft, onChange, showErrors }) {
       {showErrors && !group.values.length && <p className="rp-field-error">Añade al menos un valor a este atributo.</p>}</div>
       <AddButton label="Añadir valor" onClick={() => addValue(group.id)} />
     </fieldset>})}
-    <div className="pc-section-actions"><AddButton label="Añadir atributo" onClick={addGroup} /></div>
+    <div className="pc-section-actions"><AddButton label="Añadir atributo" onClick={addGroup} data-product-guide="add-attribute" /></div>
   </ProductSection>;
 }
 

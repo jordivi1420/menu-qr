@@ -114,6 +114,13 @@ service cloud.firestore {
           && (platform() || (owns(id) && draftAccess(id, area, false)));
         allow create, update: if owns(id) && draftAccess(id, area, true) && validDraft(area);
       }
+
+      match /onboarding/productGuide {
+        allow get: if owns(id);
+        allow create: if owns(id) && draftAccess(id, 'products', true)
+          && request.resource.data.keys().hasOnly(['seenAt'])
+          && request.resource.data.seenAt == request.time;
+      }
     }
 
     match /plans/{id} {

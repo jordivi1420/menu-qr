@@ -4,6 +4,7 @@
   --luxury-line: color-mix(in srgb, var(--theme-primary) 28%, var(--luxury-bg));
   --luxury-display: var(--theme-font, "Cormorant Garamond Variable", Georgia, serif);
   --luxury-shell: min(calc(100% - 104px), 1220px);
+  --menu-content-width: var(--luxury-shell);
   min-height: 100svh;
   background: var(--luxury-bg);
   color: var(--luxury-ink);

@@ -8,7 +8,7 @@ import { seedMenu } from '../src/menu-data.js'
 
 const productionProject = 'restaurantes-qr-dc746'
 const emulatorProject = 'demo-cartaviva'
-const expectedCount = 63
+const expectedCount = 64
 const baseVersionId = 'builtin-v1'
 
 function validateFirestoreValue(value, depth = 0, parentIsArray = false) {

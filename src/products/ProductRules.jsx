@@ -129,11 +129,11 @@ export function ComboRules({ draft, products, onChange, showErrors = false, issu
   return <ProductSection title="Contenido del combo" className="pc-rule-section"
     description="Agrega los productos incluidos. Usa «A elegir» si el cliente puede escoger, por ejemplo, entre dos gaseosas.">
     <DataTable label="Componentes del combo" rows={rows} columns={columns} pagination={false}
-      rowLabel={(item) => `Componente ${item.position}`}
+      rowLabel={(item) => `Componente ${item.position}`} rowProps={() => ({ 'data-product-guide': 'combo-component' })}
       actions={(item) => <TableActions label={`Acciones del componente ${item.position}`}
         items={[{ label: 'Eliminar componente', icon: Trash2, danger: true, onSelect: () => removeItem(item.id) }]} />}
       emptyState={<p>{products.length ? 'Agrega el primer producto que incluye el combo.' : 'Crea un producto simple o con variantes para incluirlo en el combo.'}</p>}
-      toolbar={<AddButton label="Añadir componente" onClick={addItem} disabled={!products.length} />} />
+      toolbar={<AddButton label="Añadir componente" onClick={addItem} disabled={!products.length} data-product-guide="add-component" />} />
     {showErrors && !rows.length && <p className="rp-field-error" role="alert">{issue || 'Agrega al menos un componente.'}</p>}
     <ComboPreview items={draft.comboItems} products={products} price={draft.price} />
   </ProductSection>;
@@ -287,8 +287,8 @@ export function PromotionRules({ draft, products, onChange, showErrors = false }
     </div>
     <ProductReference products={products} value={rule} label="Producto en promoción" variantField="Variante en promoción"
       showErrors={showErrors} requireSelection onChange={update} />
-    {amountLabel && <Amount label={amountLabel} value={rule.amount} error={amountError} onChange={(amount) => update({ amount })} />}
-    {rule.kind === 'gift' && <fieldset className="pc-rule-panel"><legend><Gift size={16} aria-hidden="true" /> Producto de regalo</legend>
+    {amountLabel && <Amount label={amountLabel} name="promotionAmount" value={rule.amount} error={amountError} onChange={(amount) => update({ amount })} />}
+    {rule.kind === 'gift' && <fieldset className="pc-rule-panel" data-product-guide="promotion-gift"><legend><Gift size={16} aria-hidden="true" /> Producto de regalo</legend>
       <ProductReference products={products} value={{ productId: rule.giftProductId, variantId: rule.giftVariantId }} label="Producto gratuito"
         variantField="Variante gratuita" showErrors={showErrors} requireSelection onChange={({ productId, variantId }) => update({
           ...(productId !== undefined && { giftProductId: productId }), ...(variantId !== undefined && { giftVariantId: variantId }),

@@ -17,11 +17,11 @@ function ClassicDish({ dish, products, date, settings, onDishOpen }) {
           <DishAction dish={item.actionDish} photos={settings.showPhotos} open={onDishOpen}>{dish.name}</DishAction>
         </h3>
         {settings.showDescriptions && dish.description && <p>{dish.description}</p>}
-        {(!item.available || dish.video || item.offer) && (
+        {(!item.available || item.video || item.offer) && (
           <div className="classic-dish__status">
             {!item.available && <span className="classic-status">Agotado</span>}
             <ProductOfferLabel label={item.offer} />
-            {dish.video && <span className="classic-video"><Film size={13} aria-hidden="true" /> Video</span>}
+            {item.video && <span className="classic-video"><Film size={13} aria-hidden="true" /> Video</span>}
           </div>
         )}
       </div>

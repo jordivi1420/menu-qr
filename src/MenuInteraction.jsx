@@ -1,17 +1,17 @@
 import { createContext, useContext, useEffect, useRef } from 'react'
 import { ChevronRight, Play } from 'lucide-react'
-import { videoSource } from './menu-data.js'
+import { productVideoSource } from './menu-data.js'
 import './menu-interaction.css'
 
 export const InlineMenuDetails = createContext(false)
 
 export function dishMediaDescription(dish, photos = true) {
-  const media = [photos && dish.photo && 'Fotografía', videoSource(dish.video) && 'Video'].filter(Boolean)
+  const media = [photos && dish.photo && 'Fotografía', productVideoSource(dish) && 'Video'].filter(Boolean)
   return media.join(' · ') || undefined
 }
 
 export function DishIndicators({ dish }) {
-  const video = Boolean(videoSource(dish.video))
+  const video = Boolean(productVideoSource(dish))
   return <span className="menu-dish-indicators" data-menu-indicator aria-hidden="true">
     {video && <Play data-menu-media="video" size={12} />}
     <ChevronRight className="menu-dish-indicators__arrow" size={15} />

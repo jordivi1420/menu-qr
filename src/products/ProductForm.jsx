@@ -1,7 +1,7 @@
 import { toast } from '../ui/toast-store.js'
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft, ArrowRight, BadgePercent, Boxes, Check, CircleAlert, Eye, ImageOff, Layers3, Pencil, Plus, Utensils,
+  ArrowLeft, ArrowRight, Check, CircleAlert, CircleHelp, Eye, ImageOff, Pencil, Plus,
 } from 'lucide-react';
 import { parseCop } from '../admin/currency.js';
 import { CategoryDialog } from '../admin/AdminSettings.jsx';
@@ -13,18 +13,16 @@ import {
 } from '../product-model.js';
 import { resolveMenuTheme } from '../template-registry.js';
 import { DishDetail } from '../templates/MenuParts.jsx';
+import { useTenant } from '../saas/TenantContext.js';
 import { numericEntry, ProductField, ProductInput, ProductMoney, ProductPhotos, ProductSection, ProductSelect } from './ProductFields.jsx';
 import { ComboRules, ModifierRules, PromotionRules } from './ProductRules.jsx';
+import { recordProductGuideVisit } from './product-guide-preference.js';
+import ProductTypePicker from './ProductTypePicker.jsx';
+import { createProductTypeTour, createProductWizardTour } from './product-type-tour.js';
+import ProductVideo from './ProductVideo.jsx';
 import VariantEditor from './VariantEditor.jsx';
 import '../templates/theme-shell.css';
 import './product-editor.css';
-
-const typeOptions = {
-  simple: { icon: Utensils, description: 'Una sola presentación con su propio precio.', example: 'Ej. Hamburguesa de la casa' },
-  variant: { icon: Layers3, description: 'Tamaños, sabores o presentaciones con precios propios.', example: 'Ej. Pizza personal, mediana y grande' },
-  combo: { icon: Boxes, description: 'Varios productos incluidos por un precio total.', example: 'Ej. Hamburguesa, papas y gaseosa a elegir' },
-  promotion: { icon: BadgePercent, description: 'Una oferta vinculada a un producto y sus condiciones de vigencia.', example: 'Ej. 2×1 en limonadas los jueves' },
-};
 
 const steps = [
   { label: 'Tipo de producto', short: 'Tipo', description: 'Elige cómo quieres ofrecer el producto en tu carta.' },
@@ -120,21 +118,6 @@ function WizardProgress({ current, reached, attempted, issues, onSelect, uploadi
   </nav>;
 }
 
-function TypeSelection({ value, allowedTypes, onChange }) {
-  return <fieldset className="pc-type-picker">
-    <legend className="pc-sr-only">Tipo de producto</legend>
-    <div className="pc-type-grid">{Object.entries(PRODUCT_TYPES).filter(([type]) => !allowedTypes || allowedTypes.includes(type)).map(([type, label]) => {
-      const { icon: Icon, description, example } = typeOptions[type];
-      return <label key={type} className="pc-type-option">
-        <span className="pc-type-icon"><Icon size={21} strokeWidth={1.8} aria-hidden="true" /></span>
-        <span className="pc-type-name"><strong>{label}</strong><span id={`pc-type-${type}-help`}>{description}</span><small id={`pc-type-${type}-example`}>{example}</small></span>
-        <input type="radio" name="product-type" value={type} aria-label={label} aria-describedby={`pc-type-${type}-help pc-type-${type}-example`}
-          checked={type === value} onChange={() => onChange(type)} />
-      </label>;
-    })}</div>
-  </fieldset>;
-}
-
 function GeneralFields({ draft, categories, onChange, error, onCreateCategory }) {
   return <div className="pc-general-fields">
     <ProductInput label="Nombre del producto" value={draft.name} name="name" required error={error('name')} onChange={(name) => onChange({ name })}
@@ -176,11 +159,19 @@ function PriceFields({ draft, error, onChange }) {
   </div>;
 }
 
-function ProductMedia({ draft, error, onChange, onUploadState }) {
-  return <ProductSection title="Fotografías y video" description="La foto principal aparece primero en la carta." className="pc-media">
+function ProductMedia({ draft, error, onChange, onUploadState, active, uploadEnabled, videoSelection, onVideoSelect, onVideoRemove }) {
+  return <ProductSection title="Fotografías y video" description="La foto principal aparece primero. Las demás se muestran en la galería del producto." className="pc-media">
     <ProductPhotos photos={draft.photos} onChange={onChange} onUploadState={onUploadState} />
-    <ProductInput label="Enlace de video (opcional)" name="video" type="text" inputMode="url" value={draft.video}
-      onChange={(video) => onChange({ video })} placeholder="https://…" error={error} maxLength={2000} />
+    <div className="pc-video">
+      <h3>Video (opcional)</h3>
+      {uploadEnabled
+        ? <ProductVideo saved={draft.videoUpload} selection={videoSelection} active={active}
+          onSelect={onVideoSelect} onRemove={onVideoRemove} onUploadState={onUploadState} />
+        : <p className="rp-field-hint">Puedes pegar un enlace o subir un archivo desde una cuenta de restaurante.</p>}
+      <ProductInput label="Enlace de video (opcional)" name="video" type="text" inputMode="url" value={draft.video}
+        onChange={(video) => onChange({ video })} placeholder="https://…" error={error} maxLength={2000}
+        hint={draft.videoUpload || videoSelection ? 'El archivo subido tiene prioridad sobre el enlace.' : undefined} />
+    </div>
   </ProductSection>;
 }
 
@@ -231,7 +222,7 @@ function ReviewConfiguration({ product, products }) {
   </dl>;
 }
 
-function ProductReview({ product, category, products, onEdit, onPreview, saving }) {
+function ProductReview({ product, category, products, onEdit, onPreview, saving, videoSelection }) {
   const pricing = getProductPricing(product, products);
   const photo = getProductPhoto(product, pricing);
   const status = pricing.available ? 'Disponible' : pricing.active === false && product.available ? 'Fuera de vigencia' : 'Agotado';
@@ -247,7 +238,7 @@ function ProductReview({ product, category, products, onEdit, onPreview, saving 
       <ReviewGroup title="Multimedia y complementos" onEdit={() => onEdit(3)} disabled={saving}>
         <dl>
           <div><dt>Fotografías</dt><dd>{product.photos.length || 'Sin fotos'}</dd></div>
-          <div><dt>Video</dt><dd>{product.video ? 'Enlace agregado' : 'Sin video'}</dd></div>
+          <div><dt>Video</dt><dd>{videoSelection ? 'Se subirá al guardar' : product.videoUpload ? 'Archivo adjunto' : product.video ? 'Enlace agregado' : 'Sin video'}</dd></div>
           <div><dt>Complementos</dt><dd>{product.modifierGroups.map((group) => group.name).join(', ') || 'Sin complementos'}</dd></div>
         </dl>
         {product.modifierGroups.length > 0 && <details className="pc-review-disclosure"><summary>Ver opciones de complementos</summary>
@@ -272,11 +263,11 @@ function ProductReview({ product, category, products, onEdit, onPreview, saving 
   </div>;
 }
 
-function WizardStep({ index, current, id, issue, children }) {
+function WizardStep({ index, current, id, issue, action, children }) {
   const { label, description } = steps[index];
   return <section className="pc-wizard-step" data-step-index={index} aria-labelledby={id} hidden={current !== index}>
-    <header className="pc-wizard-heading">
-      <h2 id={id} tabIndex={-1}>{label}</h2><p>{description}</p>
+    <header className="pc-wizard-heading" data-action={Boolean(action) || undefined}>
+      <h2 id={id} tabIndex={-1}>{label}</h2>{action}<p>{description}</p>
     </header>
     {issue && <p className="pc-step-error" data-step-error role="alert" tabIndex={-1}><CircleAlert size={17} aria-hidden="true" />{issue}</p>}
     {children}
@@ -299,6 +290,8 @@ function DetailPreview({ product, category, products, menuData, close }) {
 }
 
 export default function ProductForm({ dish, categories, products, menuData, allowedTypes, initialType = 'simple', initialFocus, onCancel, onSave, onSaveCategory }) {
+  const tenant = useTenant();
+  const restaurantId = tenant?.restaurant?.id;
   const startAt = initialFocus === 'variants' && dish?.type === 'variant' ? 2 : dish ? 1 : 0;
   const [draft, setDraft] = useState(() => {
     const type = Object.hasOwn(PRODUCT_TYPES, initialType) ? initialType : 'simple';
@@ -311,17 +304,42 @@ export default function ProductForm({ dish, categories, products, menuData, allo
   const [attempted, setAttempted] = useState(() => new Set());
   const [variantPriceIssue, setVariantPriceIssue] = useState(null);
   const [uploads, setUploads] = useState(0);
+  const [videoSelection, setVideoSelection] = useState(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [preview, setPreview] = useState(false);
   const [categoryDialog, setCategoryDialog] = useState(false);
+  const [guide, setGuide] = useState(null);
   const form = useRef(null);
+  const productTour = useRef(null);
+  const requestedGuide = useRef(false);
   const variantSection = useRef(null);
   const frame = useRef(0);
   const product = prepareProduct(draft);
   const issues = wizardIssues(draft, product, categories, products);
   const category = categories.find(({ id }) => id === product.categoryId);
   const eligibleProducts = products.filter(({ id, type }) => id !== draft.id && type !== 'combo' && type !== 'promotion');
+  const typeChoices = Object.keys(PRODUCT_TYPES).filter(type => !allowedTypes || allowedTypes.includes(type));
+  const canGuide = !dish && (current > 0 || typeChoices.length > 0);
+  const canAutoOpenGuide = canGuide && current === 0 && (initialType === 'simple' || initialType === 'variant') && (!tenant || Boolean(restaurantId));
+  const activeGuide = canGuide && !categoryDialog && !preview && !saving ? guide : null;
+
+  useEffect(() => {
+    if (!canAutoOpenGuide) return;
+    if (!restaurantId) {
+      if (recordProductGuideVisit()) setGuide(previous => previous ?? {});
+      return;
+    }
+
+    let active = true;
+    Promise.all([import('../saas/firebase.js'), import('../saas/product-guide.js')])
+      .then(([{ db }, { recordRestaurantProductGuideVisit }]) => active && recordRestaurantProductGuideVisit(db, restaurantId))
+      .then((shouldOpen) => {
+        if (active && shouldOpen && !requestedGuide.current) setGuide(previous => previous ?? {});
+      })
+      .catch(() => { /* The help button remains available while Firestore is unreachable. */ });
+    return () => { active = false; };
+  }, [canAutoOpenGuide, restaurantId]);
 
   useEffect(() => {
     if (initialFocus === 'variants') {
@@ -330,11 +348,44 @@ export default function ProductForm({ dish, categories, products, menuData, allo
     return () => cancelAnimationFrame(frame.current);
   }, [initialFocus]);
 
-  function change(patch) {
+  useEffect(() => () => {
+    if (videoSelection?.src) URL.revokeObjectURL(videoSelection.src);
+  }, [videoSelection]);
+
+  const change = useCallback((patch) => {
     setDraft((previous) => ({ ...previous, ...(typeof patch === 'function' ? patch(previous) : patch) }));
     setVariantPriceIssue(null);
     setSaveError('');
-  }
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!activeGuide) return;
+    const editor = form.current;
+    const onClose = () => {
+      if (productTour.current !== tour) return;
+      productTour.current = null;
+      setGuide(null);
+      editor.querySelector('.pc-guide-trigger')?.focus({ preventScroll: true });
+    };
+    const { tour, startAt } = current === 0 ? {
+      tour: createProductTypeTour(editor, {
+        onChoose(type) {
+          change({ type });
+          editor.requestSubmit();
+        },
+        onClose,
+      }),
+      startAt: 0,
+    } : createProductWizardTour(editor, { step: current, type: draft.type, request: activeGuide, onClose });
+
+    productTour.current = tour;
+    tour.drive(startAt);
+    return () => {
+      if (productTour.current !== tour) return;
+      productTour.current = null;
+      tour.destroy();
+    };
+  }, [activeGuide, change, current, draft.type]);
 
   function markTouched(event) {
     const name = event.target.name;
@@ -363,14 +414,16 @@ export default function ProductForm({ dish, categories, products, menuData, allo
   function validateThrough(target) {
     const invalid = issues.findIndex((fields, index) => index < target && Object.keys(fields).length);
     if (invalid < 0) return true;
-    toast.warning('Revisa los campos señalados antes de continuar.');
+    if (!guide) toast.warning('Revisa los campos señalados antes de continuar.');
     setAttempted((visited) => new Set(visited).add(invalid));
     setCurrent(invalid);
     const issue = issues[invalid];
     const first = Object.keys(issue)[0];
-    const variantIssue = invalid === 2 && draft.type === 'variant' && first === 'section' ? getVariantPriceIssue(product) : null;
-    if (variantIssue && variantIssue.message === issue.section) setVariantPriceIssue(variantIssue);
-    else focusStep(invalid, first);
+    const priceIssue = invalid === 2 && draft.type === 'variant' && first === 'section' ? getVariantPriceIssue(product) : null;
+    const variantIssue = priceIssue?.message === issue.section ? priceIssue : null;
+    if (variantIssue) setVariantPriceIssue(variantIssue);
+    if (guide) setGuide({ field: variantIssue ? 'variant-price' : first, message: issue[first], variantIssue });
+    else if (!variantIssue) focusStep(invalid, first);
     return false;
   }
 
@@ -379,21 +432,37 @@ export default function ProductForm({ dish, categories, products, menuData, allo
     if (target > current && (uploads > 0 || !validateThrough(target))) return;
     setReached((previous) => Math.max(previous, target));
     setCurrent(target);
-    focusStep(target);
+    if (guide) setGuide({});
+    else focusStep(target);
   }
 
   async function submit(event) {
     event.preventDefault();
-    if (saving || uploads > 0) return;
+    if (saving) return;
+    if (uploads > 0) {
+      productTour.current?.nudge('Espera a que termine de procesarse el archivo.');
+      return;
+    }
     if (current < reviewStep) {
       navigate(current + 1);
       return;
     }
     if (!validateThrough(steps.length)) return;
+    setGuide(null);
     setSaving(true);
     setSaveError('');
     try {
-      await onSave(product);
+      let next = product;
+      if (videoSelection) {
+        const { uploadProductVideo } = await import('../saas/media.js');
+        const area = product.type === 'promotion' ? 'promotions' : 'products';
+        const videoUpload = await uploadProductVideo(videoSelection.file, restaurantId, area);
+        // Keep the completed upload when the catalog save needs to be retried.
+        next = { ...product, videoUpload };
+        setDraft((previous) => ({ ...previous, videoUpload }));
+        setVideoSelection(null);
+      }
+      await onSave(next);
     } catch (error) {
       setSaveError(error?.message || 'No se pudo guardar el producto. Intenta de nuevo.');
     } finally {
@@ -405,18 +474,35 @@ export default function ProductForm({ dish, categories, products, menuData, allo
     setUploads((count) => Math.max(0, count + (started ? 1 : -1)));
   }
 
+  function showProductDialog(setOpen) {
+    const field = productTour.current?.getActiveStep()?.data?.field;
+    if (field) setGuide({ field });
+    setOpen(true);
+  }
+
+  function openGuide() {
+    requestedGuide.current = true;
+    setGuide({});
+  }
+
+  const guideAction = canGuide && (
+    <button type="button" className="rp-button rp-secondary pc-guide-trigger" aria-haspopup="dialog" onClick={openGuide} disabled={saving}>
+      <CircleHelp size={17} aria-hidden="true" /> {current === 0 ? 'Guía para elegir' : 'Guía de este paso'}
+    </button>
+  );
+
   return <>
-    <form ref={form} className="pc-editor" noValidate onSubmit={submit} onBlurCapture={markTouched}>
+    <form ref={form} className="pc-editor" data-guide-active={Boolean(activeGuide) || undefined} noValidate onSubmit={submit} onBlurCapture={markTouched}>
       <WizardProgress current={current} reached={reached} attempted={attempted} issues={issues} onSelect={navigate} uploading={uploads > 0} saving={saving} />
       <div className="pc-wizard-content">
-        <WizardStep id="pc-type" index={0} current={current} issue={error(0, 'section')}>
-          <TypeSelection value={draft.type} allowedTypes={allowedTypes} onChange={(type) => change({ type })} />
+        <WizardStep id="pc-type" index={0} current={current} issue={error(0, 'section')} action={current === 0 && guideAction}>
+          <ProductTypePicker types={typeChoices} value={draft.type} onChange={(type) => change({ type })} />
         </WizardStep>
-        {reached >= 1 && <WizardStep id="pc-general" index={1} current={current}>
+        {reached >= 1 && <WizardStep id="pc-general" index={1} current={current} action={current === 1 && guideAction}>
           <GeneralFields draft={draft} categories={categories} onChange={change} error={(name) => error(1, name)}
-            onCreateCategory={onSaveCategory ? () => setCategoryDialog(true) : undefined} />
+            onCreateCategory={onSaveCategory ? () => showProductDialog(setCategoryDialog) : undefined} />
         </WizardStep>}
-        {reached >= 2 && <WizardStep id="pc-prices" index={2} current={current} issue={variantPriceIssue ? undefined : error(2, 'section')}>
+        {reached >= 2 && <WizardStep id="pc-prices" index={2} current={current} issue={variantPriceIssue ? undefined : error(2, 'section')} action={current === 2 && guideAction}>
           <PriceFields draft={draft} error={(name) => error(2, name)} onChange={change} />
           {draft.type === 'variant' && <div className="pc-variant-section" role="region" tabIndex={-1} ref={variantSection} aria-label="Variantes del producto">
             <VariantEditor draft={draft} priceIssue={variantPriceIssue} issue={error(2, 'section')} showErrors={attempted.has(2)} onChange={change} onUploadState={trackUpload} />
@@ -426,12 +512,16 @@ export default function ProductForm({ dish, categories, products, menuData, allo
           {draft.type === 'promotion' && <PromotionRules draft={draft} products={eligibleProducts} onChange={change}
             issue={error(2, 'section')} showErrors={attempted.has(2)} />}
         </WizardStep>}
-        {reached >= 3 && <WizardStep id="pc-media" index={3} current={current} issue={error(3, 'section')}>
-          <ProductMedia draft={draft} error={error(3, 'video')} onChange={change} onUploadState={trackUpload} />
+        {reached >= 3 && <WizardStep id="pc-media" index={3} current={current} issue={error(3, 'section')} action={current === 3 && guideAction}>
+          <ProductMedia draft={draft} error={error(3, 'video')} onChange={change} onUploadState={trackUpload}
+            active={current === 3} uploadEnabled={Boolean(restaurantId)} videoSelection={videoSelection}
+            onVideoSelect={(video) => { setVideoSelection(video); setSaveError(''); }}
+            onVideoRemove={() => { setVideoSelection(null); change({ videoUpload: '' }); }} />
           <ModifierRules draft={draft} onChange={change} showErrors={attempted.has(3)} />
         </WizardStep>}
-        {current === reviewStep && <WizardStep id="pc-review" index={4} current={current}>
-          <ProductReview product={product} category={category} products={products} onEdit={navigate} onPreview={() => setPreview(true)} saving={saving} />
+        {current === reviewStep && <WizardStep id="pc-review" index={4} current={current} action={guideAction}>
+          <ProductReview product={product} category={category} products={products} onEdit={navigate}
+            onPreview={() => showProductDialog(setPreview)} saving={saving} videoSelection={videoSelection} />
         </WizardStep>}
       </div>
       <footer className="pc-editor-footer">
@@ -439,8 +529,8 @@ export default function ProductForm({ dish, categories, products, menuData, allo
         <button type="button" className="rp-button rp-text-button pc-wizard-cancel" onClick={onCancel} disabled={saving}>Cancelar</button>
         <div className="pc-footer-actions">
           {current > 0 && <button type="button" className="rp-button rp-secondary" onClick={() => navigate(current - 1)} disabled={saving}><ArrowLeft size={17} aria-hidden="true" />Atrás</button>}
-          <button type="submit" className="rp-button rp-primary" disabled={saving || uploads > 0}>
-            {saving ? 'Guardando producto…' : uploads > 0 ? 'Procesando fotos…' : current === reviewStep
+          <button type="submit" className="rp-button rp-primary" data-product-guide="submit" disabled={saving || uploads > 0}>
+            {saving ? (videoSelection ? 'Procesando video…' : 'Guardando producto…') : uploads > 0 ? 'Procesando archivos…' : current === reviewStep
               ? <><Check size={17} aria-hidden="true" />{dish ? 'Guardar cambios' : 'Guardar producto'}</>
               : <>Continuar<ArrowRight size={17} aria-hidden="true" /></>}
           </button>
@@ -453,6 +543,7 @@ export default function ProductForm({ dish, categories, products, menuData, allo
       setCategoryDialog(false);
       return true;
     }} />}
-    {preview && <DetailPreview product={product} category={category} products={products} menuData={menuData} close={() => setPreview(false)} />}
+    {preview && <DetailPreview product={videoSelection ? { ...product, videoUpload: videoSelection.src } : product}
+      category={category} products={products} menuData={menuData} close={() => setPreview(false)} />}
   </>;
 }

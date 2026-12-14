@@ -28,12 +28,17 @@
     "@fontsource-variable/space-grotesk": "^5.3.1",
     "@fontsource-variable/teko": "^5.3.1",
     "@fontsource/barlow-condensed": "^5.3.1",
+    "@tesseract.js-data/spa": "1.0.0",
+    "driver.js": "1.14.0",
     "firebase": "^12.7.0",
     "lucide-react": "^0.468.0",
+    "pdfjs-dist": "5.4.624",
     "qrcode": "^1.5.4",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "recharts": "^3.11.3"
+    "recharts": "^3.11.3",
+    "tesseract.js": "7.0.0",
+    "tesseract.js-core": "7.0.0"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.2",

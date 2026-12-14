@@ -115,7 +115,7 @@ export function PhotoUploader({ label, multiple = false, onUpload, onUploadState
       event.currentTarget.value = '';
       loadFiles(files);
     }} />
-    {dropzone && <div className="pc-upload-copy"><span><UploadCloud size={23} strokeWidth={1.7} aria-hidden="true" /></span><div><strong>{dragging ? 'Suelta las imágenes aquí' : 'Arrastra imágenes aquí'}</strong><small>JPG, PNG, WebP o AVIF</small></div></div>}
+    {dropzone && <div className="pc-upload-copy"><span><UploadCloud size={23} strokeWidth={1.7} aria-hidden="true" /></span><div><strong>{dragging ? 'Suelta las imágenes aquí' : multiple ? 'Arrastra o selecciona varias imágenes' : 'Arrastra una imagen aquí'}</strong><small>JPG, PNG, WebP o AVIF</small></div></div>}
     <button type="button" className="rp-button rp-secondary" onClick={() => input.current?.click()} disabled={busy}><ImagePlus size={17} aria-hidden="true" />{busy ? 'Procesando…' : label}</button>
     {error && <p className="rp-field-error" role="alert">{error}</p>}
   </div>;
@@ -137,6 +137,10 @@ export function ProductPhotos({ photos, onChange, onUploadState }) {
   }
 
   return <div className="pc-photos">
+    <div className="pc-media-heading">
+      <h3>Fotos del producto</h3>
+      {photos.length > 0 && <span role="status">{photos.length} {photos.length === 1 ? 'foto' : 'fotos'}</span>}
+    </div>
     {photos.length > 0 && <ol aria-label="Fotos del producto" className="pc-photo-list">{photos.map((photo, index) => <li key={index}>
       <img src={photo} alt={`Foto ${index + 1} del producto`} />
       <div className="pc-photo-actions">

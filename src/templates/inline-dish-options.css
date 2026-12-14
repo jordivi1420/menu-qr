@@ -44,7 +44,7 @@
   height: 38px;
   flex: 0 0 38px;
   border-radius: 6px;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .menu-inline-detail .menu-detail__chip > .menu-detail__choice-photo { grid-area: 1 / 1; }

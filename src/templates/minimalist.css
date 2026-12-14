@@ -1,6 +1,7 @@
 .minimalist {
   --minimal-line: #dbe1d9;
   --minimal-ink: #182821;
+  --menu-content-width: min(100% - 48px, 1056px);
   min-height: 100%;
   color: var(--minimal-ink);
   background: #f8f9f6;
@@ -8,7 +9,7 @@
 }
 
 .minimalist__shell {
-  width: min(100% - 48px, 1056px);
+  width: var(--menu-content-width);
   margin-inline: auto;
 }
 
@@ -226,7 +227,7 @@
 }
 
 @media (max-width: 640px) {
-  .minimalist__shell { width: calc(100% - 32px); }
+  .minimalist { --menu-content-width: calc(100% - 32px); }
   .minimalist__mast { padding-block: 29px 22px; }
   .minimalist__identity { gap: 12px; }
   .minimalist__logo { width: 43px; height: 43px; }

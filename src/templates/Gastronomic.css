@@ -8,6 +8,7 @@
   --menu-card: #fffaf1;
   --menu-display: var(--theme-font);
   --menu-brand: var(--theme-primary-raw);
+  --menu-content-width: min(100% - 96px, 1200px);
   min-height: 100svh;
   background: var(--menu-bg);
   color: var(--menu-ink);
@@ -25,7 +26,7 @@
 }
 
 .public-shell {
-  width: min(calc(100% - 96px), 1200px);
+  width: var(--menu-content-width);
   margin-inline: auto;
 }
 
@@ -372,8 +373,8 @@
 }
 
 @media (max-width: 860px) {
-  .public-shell {
-    width: calc(100% - 48px);
+  .public-menu {
+    --menu-content-width: calc(100% - 48px);
   }
 
   .public-hero {
@@ -382,8 +383,8 @@
 }
 
 @media (max-width: 680px) {
-  .public-shell {
-    width: calc(100% - 32px);
+  .public-menu {
+    --menu-content-width: calc(100% - 32px);
   }
 
   .public-masthead__inner {

@@ -21,11 +21,11 @@ function LuxuryDish({ dish, products, date, settings, onDishOpen }) {
           <span className="luxury-dish__price">{item.priceText}</span>
         </div>
         {settings.showDescriptions && dish.description && <p>{dish.description}</p>}
-        {(!item.available || dish.video || item.offer) && (
+        {(!item.available || item.video || item.offer) && (
           <div className="luxury-dish__status">
             {!item.available && <span className="luxury-unavailable">Agotado</span>}
             <ProductOfferLabel label={item.offer} />
-            {dish.video && <span className="luxury-video"><Play size={13} aria-hidden="true" /> Video</span>}
+            {item.video && <span className="luxury-video"><Play size={13} aria-hidden="true" /> Video</span>}
           </div>
         )}
       </div>

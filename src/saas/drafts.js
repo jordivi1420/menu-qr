@@ -46,6 +46,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
 function draftWriteMessage(error) {
   switch (error?.code) {
+    case 'cartaviva/missing-media-reference': return error.message
     case 'storage/unauthorized': return 'Firebase rechazó la carga de una foto. Revisa el acceso al almacenamiento y vuelve a intentarlo.'
     case 'storage/retry-limit-exceeded': return 'La carga de una foto tardó demasiado. Revisa tu conexión y vuelve a intentarlo.'
     case 'permission-denied': return 'Tu cuenta no tiene permiso para guardar este cambio. Revisa los módulos de tu suscripción.'

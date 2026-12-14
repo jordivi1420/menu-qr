@@ -102,6 +102,6 @@ createRoot(document.getElementById('root')).render(
   <StrictMode>{route === PREVIEW_PATH
     ? <Suspense fallback={<MenuLoading label="Cargando vista previa" />}><MenuPreviewPage /></Suspense>
     : cloudMode || ['/admin', '/acceso', '/solicitar-acceso'].includes(route)
-      ? <Suspense fallback={<PanelLoading />}><SaasApp route={route} /></Suspense>
+      ? <Suspense fallback={route.startsWith('/menu/') ? <MenuLoading /> : <PanelLoading />}><SaasApp route={route} /></Suspense>
       : <App />}<ToastViewport /></StrictMode>,
 )

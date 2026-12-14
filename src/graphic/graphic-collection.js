@@ -4,6 +4,7 @@ import { HOUSE_COLLECTION } from './graphic-house-collection.js'
 import { STREET_COLLECTION } from './graphic-street-collection.js'
 import { TERROIR_COLLECTION } from './graphic-terroir-collection.js'
 import { GRAPHIC_EDITIONS } from './graphic-editions.js'
+import { MARGARITA_TEMPLATE } from './graphic-margarita.js'
 
 const art = {
   sushi: '/images/graphic-japanese-noir.webp',
@@ -460,6 +461,7 @@ function mexicanFiesta(data) {
 }
 
 export const GRAPHIC_COLLECTION = [
+  MARGARITA_TEMPLATE,
   ...GRAPHIC_EDITIONS,
   ...STREET_COLLECTION,
   ...TERROIR_COLLECTION,

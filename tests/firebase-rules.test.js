@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { after, before, test } from 'node:test'
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing'
-import { collection, deleteDoc, doc, getDoc, getDocFromServer, getDocs, limit, query, setDoc, Timestamp, updateDoc, where } from 'firebase/firestore'
+import { collection, deleteDoc, doc, getDoc, getDocFromServer, getDocs, limit, query, serverTimestamp, setDoc, Timestamp, updateDoc, where } from 'firebase/firestore'
 import { getBytes, ref, uploadBytes } from 'firebase/storage'
+import { recordRestaurantProductGuideVisit } from '../src/saas/product-guide.js'
 
 const run = process.env.CARTAVIVA_RUN_EMULATORS === '1' || Boolean(process.env.FIRESTORE_EMULATOR_HOST)
 const projectId = process.env.GCLOUD_PROJECT || 'demo-cartaviva'
@@ -115,6 +116,50 @@ test('La carta es pública por slug y los borradores son privados por restaurant
   await assertFails(setDoc(doc(admin, 'publicMenus', 'rules-forged'), { data: {} }))
   await assertFails(setDoc(doc(admin, 'payments', 'rules-forged'), { amount: 100000 }))
   await assertFails(setDoc(doc(admin, 'operations', 'rules-forged'), { completed: true }))
+})
+
+test('La guía de productos se registra una sola vez por restaurante en cualquier navegador', { skip: !run }, async () => {
+  const firstDevice = env.authenticatedContext(member, verified).firestore()
+  const secondDevice = env.authenticatedContext(member, verified).firestore()
+  const stranger = env.authenticatedContext(unrelated, verified).firestore()
+  const visitor = env.unauthenticatedContext().firestore()
+  const unverified = env.authenticatedContext(member, { email_verified: false }).firestore()
+  const path = `restaurants/${restaurant}/onboarding/productGuide`
+
+  await assertFails(getDoc(doc(stranger, path)))
+  await assertFails(getDoc(doc(visitor, path)))
+  await assertFails(setDoc(doc(stranger, path), { seenAt: serverTimestamp() }))
+  await assertFails(setDoc(doc(unverified, path), { seenAt: serverTimestamp() }))
+  await assertFails(setDoc(doc(firstDevice, path), { seenAt: fromNow(-100000) }))
+  await assertFails(setDoc(doc(firstDevice, path), { seenAt: serverTimestamp(), name: 'Unexpected' }))
+
+  const automaticOpens = await Promise.all([
+    recordRestaurantProductGuideVisit(firstDevice, restaurant),
+    recordRestaurantProductGuideVisit(secondDevice, restaurant),
+  ])
+  assert.deepEqual(automaticOpens.sort(), [false, true])
+
+  const thirdDevice = env.authenticatedContext(member, verified).firestore()
+  assert.equal(await recordRestaurantProductGuideVisit(thirdDevice, restaurant), false)
+  assert.ok((await getDocFromServer(doc(thirdDevice, path))).data().seenAt instanceof Timestamp)
+  await assertFails(updateDoc(doc(thirdDevice, path), { seenAt: serverTimestamp() }))
+  await assertFails(deleteDoc(doc(thirdDevice, path)))
+  await assertFails(getDocs(collection(thirdDevice, `restaurants/${restaurant}/onboarding`)))
+
+  const legacyKey = `cartaviva:product-guide:seen:restaurant:${other}`
+  const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: key => key === legacyKey ? '1' : null,
+  } })
+  try {
+    assert.equal(await recordRestaurantProductGuideVisit(stranger, other), false)
+  } finally {
+    if (previousStorage) Object.defineProperty(globalThis, 'localStorage', previousStorage)
+    else Reflect.deleteProperty(globalThis, 'localStorage')
+  }
+  const newBrowser = env.authenticatedContext(unrelated, verified).firestore()
+  assert.equal(await recordRestaurantProductGuideVisit(newBrowser, other), false)
+  assert.ok((await getDocFromServer(doc(newBrowser, `restaurants/${other}/onboarding/productGuide`))).exists())
 })
 
 test('La suspensión y la vigencia se aplican en solicitudes nuevas de la misma sesión', { skip: !run }, async () => {

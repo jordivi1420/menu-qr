@@ -1,4 +1,5 @@
 import { DRAFT_AREAS, id, integer, record, requireThat, text } from './domain.js'
+import { productVideoPath } from './contract/product-video-reference.js'
 
 const productTypes = ['simple', 'variant', 'combo', 'promotion']
 const maxPayload = 860 * 1024
@@ -99,13 +100,14 @@ function publicCombo(source) {
 }
 
 function publicDish(source) {
-  const item = selectFields(record(source, 'El producto'), ['id', 'name', 'type', 'categoryId', 'description', 'available', 'photo', 'photos', 'video', 'price', 'promoPrice', 'attributeGroups', 'variants', 'modifierGroups', 'comboItems', 'promotion'])
+  const item = selectFields(record(source, 'El producto'), ['id', 'name', 'type', 'categoryId', 'description', 'available', 'photo', 'photos', 'video', 'videoUpload', 'price', 'promoPrice', 'attributeGroups', 'variants', 'modifierGroups', 'comboItems', 'promotion'])
   id(item.id, 'El producto')
   id(item.categoryId, 'La categoría del producto')
   item.name = text(item.name, 'El nombre del producto', 160)
   item.description = text(item.description, 'La descripción del producto', 4000, { required: false })
   item.type ??= 'simple'
   requireThat(productTypes.includes(item.type), 'El tipo de producto no es compatible.')
+  if (!productVideoPath(item.videoUpload)) delete item.videoUpload
   if (item.price != null) integer(item.price, 'El precio del producto', 0, 99_999_999)
   if (item.promoPrice != null) integer(item.promoPrice, 'El precio promocional', 0, 99_999_999)
   item.attributeGroups = array(item.attributeGroups ?? [], 'Los grupos de variantes', 20).map(group => {

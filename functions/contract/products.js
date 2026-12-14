@@ -21,7 +21,7 @@ const nameKey = (name) => name.trim().normalize('NFKC').toLocaleLowerCase('es')
 
 export function emptyProduct(type = 'simple') {
   return {
-    type, name: '', description: '', categoryId: '', price: 0, promoPrice: null, photo: null, photos: [], video: '', available: true,
+    type, name: '', description: '', categoryId: '', price: 0, promoPrice: null, photo: null, photos: [], video: '', videoUpload: '', available: true,
     attributeGroups: [], variants: [], modifierGroups: [], comboItems: [],
     promotion: {
       kind: '2x1', productId: '', variantId: '', amount: 0, giftProductId: '', giftVariantId: '',
@@ -32,9 +32,8 @@ export function emptyProduct(type = 'simple') {
 
 export function normalizeProduct(product) {
   const type = typeIs(product.type) ? product.type : 'simple'
-  const photos = Array.isArray(product.photos)
-    ? [...new Set(product.photos.filter((photo) => typeof photo === 'string' && photo))]
-    : [product.photo].filter(Boolean)
+  const gallery = Array.isArray(product.photos) ? product.photos.filter(photo => typeof photo === 'string' && photo) : []
+  const photos = gallery.length ? [...new Set(gallery)] : [product.photo].filter(photo => typeof photo === 'string' && photo)
   return { ...emptyProduct(type), ...product, type, photos, photo: photos[0] || null }
 }
 

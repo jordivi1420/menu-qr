@@ -15,6 +15,7 @@ import './block-menu.css'
 const dragType = 'application/x-menuqr-block'
 const catalogTypes = ['products', 'grid']
 const detailBreakTypes = new Set([...catalogTypes, 'categories', 'featured'])
+const coverTypes = new Set(['image', 'title', 'banner'])
 const fontFamilies = {
   'dm-sans': '"DM Sans Variable", sans-serif',
   fraunces: '"Fraunces Variable", Georgia, serif',
@@ -79,6 +80,29 @@ function blockVariables(block) {
     ...styleVariables({ columns: block.props?.columns, ...block.style }),
     ...styleVariables({ ...tablet, ...tablet?.style }, '-tablet'),
     ...styleVariables({ ...mobile, ...mobile?.style }, '-mobile'),
+  }
+}
+
+function hiddenOnDevice(block, device) {
+  const override = block.responsive?.[device]
+  return override?.hidden || override?.visible === false
+}
+
+function coverVariables(blocks) {
+  function maxWidth(device) {
+    const visible = blocks.filter(block => !block.hidden && (device === 'desktop' || !hiddenOnDevice(block, device)))
+    const cover = visible.find(block => block.type === 'header') || visible.find(block => coverTypes.has(block.type))
+    if (!cover) return undefined
+    const variables = blockVariables(cover)
+    const desktop = variables['--bm-max-width']
+    const tablet = variables['--bm-max-width-tablet'] ?? desktop
+    if (device === 'mobile') return variables['--bm-max-width-mobile'] ?? tablet
+    return device === 'tablet' ? tablet : desktop
+  }
+  return {
+    '--bm-cover-width': maxWidth('desktop'),
+    '--bm-cover-width-tablet': maxWidth('tablet'),
+    '--bm-cover-width-mobile': maxWidth('mobile'),
   }
 }
 
@@ -195,7 +219,7 @@ function ProductCard({ dish, products, date, appearance, onDishOpen, className =
         <span className="bm-price">{item.priceText}</span>
         {!item.available && <span className="bm-unavailable">Agotado</span>}
         <ProductOfferLabel label={item.offer} />
-        {dish.video && <span className="bm-card__video"><Play size={12} aria-hidden="true" /> Video</span>}
+        {item.video && <span className="bm-card__video"><Play size={12} aria-hidden="true" /> Video</span>}
       </div>
     </article>
   )
@@ -420,8 +444,8 @@ function MenuBlock({ block, context, editor, neighbor, dragging, setDragging, ta
   const pointer = useRef(null)
   const definition = BLOCKS[block.type]
   const active = editor?.selectedId === block.id
-  const hiddenMobile = block.responsive?.mobile?.hidden || block.responsive?.mobile?.visible === false
-  const hiddenTablet = block.responsive?.tablet?.hidden || block.responsive?.tablet?.visible === false
+  const hiddenMobile = hiddenOnDevice(block, 'mobile')
+  const hiddenTablet = hiddenOnDevice(block, 'tablet')
   if (block.hidden && !editor) return null
   const inline = !block.locked && editor ? { ...editor, block } : null
   const visible = block.hidden
@@ -542,6 +566,7 @@ export default function BlockMenu({ data, date, document, onDishOpen, editor = n
   const appearance = document.appearance || {}
   const blocks = document.blocks.filter(block => Object.hasOwn(BLOCKS, block.type) && (editor || hasPublicContent(block, data, appearance)))
   const detailStart = blocks.findIndex(block => detailBreakTypes.has(block.type))
+  const coverWidths = detail ? coverVariables(detailStart < 0 ? blocks : blocks.slice(0, detailStart)) : null
   const catalogs = blocks.filter(block => catalogTypes.includes(block.type) && !block.hidden)
   const catalogAnchor = catalogs.length ? `#${anchorId(catalogs[0])}` : ''
   const categoryAnchors = Object.fromEntries(data.categories.map(category => {
@@ -553,7 +578,7 @@ export default function BlockMenu({ data, date, document, onDishOpen, editor = n
   return (
     <main
       className={`bm-menu${editor ? ' bm-menu--editing' : ''}`}
-      style={menuVariables(appearance)}
+      style={{ ...menuVariables(appearance), ...coverWidths }}
       data-background={appearance.backgroundType}
       data-texture={appearance.texture}
       data-product-style={appearance.productStyle}

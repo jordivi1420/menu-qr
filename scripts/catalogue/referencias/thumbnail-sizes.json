@@ -1,0 +1,26 @@
+{
+  "snack-ilustrado": {
+    "width": 480,
+    "height": 461
+  },
+  "vitrina-de-pasteleria": {
+    "width": 480,
+    "height": 435
+  },
+  "brasa-urbana": {
+    "width": 480,
+    "height": 384
+  },
+  "cafe-trazado": {
+    "width": 480,
+    "height": 435
+  },
+  "cholado-tropical": {
+    "width": 480,
+    "height": 333
+  },
+  "mesa-dorada": {
+    "width": 480,
+    "height": 446
+  }
+}

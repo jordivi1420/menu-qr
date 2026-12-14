@@ -1,7 +1,7 @@
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { CanvasElement } from './CanvasElement.jsx'
-import { graphicPageStyle } from './graphic-media.js'
+import { graphicPageStyle, safeGraphicImage } from './graphic-media.js'
 import elementStyles from './canvas-element.css?inline'
 
 const svgNamespace = 'http://www.w3.org/2000/svg'
@@ -12,19 +12,23 @@ const layoutStyles = `
   h1, h2, h3 { font: inherit }
   img, svg, video { display: block; vertical-align: middle }
   img, video { max-width: 100%; height: auto }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0 }
   .graph-thumbnail-surface { position: relative; isolation: isolate; overflow: hidden;
     background-position: center; font: 16px/1.5 'DM Sans Variable', sans-serif; color: #2a3324 }
   .graph-thumbnail-layer { position: absolute; transform-origin: center }
 `
 
 function ThumbnailSurface({ board, data }) {
-  return <div className="graph-thumbnail-surface" style={{ ...graphicPageStyle(board), width: board.width, height: board.height }}>
+  const ink = safeGraphicImage(board.pdfInk?.src)
+  const pdfInk = ink ? { ...board.pdfInk, shared: true } : undefined
+  return <div className="graph-thumbnail-surface" style={{ ...graphicPageStyle(board), width: board.width, height: board.height,
+    ...(ink && { '--graphic-pdf-ink': `url(${JSON.stringify(ink)})` }) }}>
     {board.objects.filter(({ hidden }) => !hidden).map((object) => (
       <div className="graph-thumbnail-layer" key={object.id} style={{
         left: object.x, top: object.y, width: object.width, height: object.height,
         transform: `rotate(${object.rotation || 0}deg)`,
       }}>
-        <CanvasElement data={data} object={object} thumbnail />
+        <CanvasElement data={data} object={object} thumbnail pdfInk={pdfInk} />
       </div>
     ))}
   </div>
@@ -141,11 +145,14 @@ async function embedResources(node) {
   node.prepend(style)
 }
 
+function thumbnailSize(board) {
+  const scale = Math.min(1, 540 / board.width, 670 / board.height)
+  return { width: Math.max(1, Math.round(board.width * scale)), height: Math.max(1, Math.round(board.height * scale)) }
+}
+
 export async function renderCustomThumbnail(graphicDocument, data) {
   const board = graphicDocument.pages[0]
-  const scale = Math.min(1, 540 / board.width, 670 / board.height)
-  const width = Math.max(1, Math.round(board.width * scale))
-  const height = Math.max(1, Math.round(board.height * scale))
+  const { width, height } = thumbnailSize(board)
   const container = document.createElement('div')
   const root = createRoot(container)
   let surface
@@ -177,4 +184,9 @@ export async function renderCustomThumbnail(graphicDocument, data) {
   return new Promise((resolve, reject) => {
     canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('No se pudo crear la miniatura.')), 'image/webp', .82)
   })
+}
+
+export async function renderCustomThumbnailRecord(graphicDocument, data) {
+  const blob = await renderCustomThumbnail(graphicDocument, data)
+  return { src: await dataUrl(blob), ...thumbnailSize(graphicDocument.pages[0]) }
 }

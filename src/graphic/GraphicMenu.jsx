@@ -19,7 +19,9 @@ import './graphic-menu.css'
 
 export const GraphicArtboard = memo(function GraphicArtboard({ page, data, thumbnail = false, onDishOpen, maxHeight = Infinity, photos = true, coverOnly = false }) {
   const host = useRef(null)
+  const board = useRef(null)
   const [width, setWidth] = useState(0)
+  const [measured, setMeasured] = useState(null)
 
   useLayoutEffect(() => {
     const element = host.current
@@ -30,7 +32,26 @@ export const GraphicArtboard = memo(function GraphicArtboard({ page, data, thumb
     return () => observer.disconnect()
   }, [page.width])
 
-  const scale = Math.min(1, (width || page.width) / page.width, maxHeight / page.height)
+  useLayoutEffect(() => {
+    if (coverOnly) return
+    const groups = [...board.current.querySelectorAll('[data-graphic-catalog-flow]')]
+    if (!groups.length) return
+    const measure = () => {
+      const height = page.height + Math.max(0, ...groups.map(group => {
+        const layer = group.closest('[data-graphic-object]')
+        return Math.ceil(group.offsetHeight - layer.offsetHeight)
+      }))
+      setMeasured(current => current?.page === page && current.height === height ? current : { page, height })
+    }
+    const observer = new ResizeObserver(measure)
+    groups.forEach(group => observer.observe(group))
+    measure()
+    return () => observer.disconnect()
+  }, [page, coverOnly])
+
+  const height = !coverOnly && measured?.page === page ? measured.height : page.height
+  const catalogueGrowth = height - page.height
+  const scale = Math.min(1, (width || page.width) / page.width, maxHeight / height)
   const section = coverOnly ? getGraphicCover(page) : null
   const visible = page.objects.filter((object) => !object.hidden)
   const cover = onDishOpen && visible.find((object) => object.type === 'image' && !object.binding
@@ -39,9 +60,9 @@ export const GraphicArtboard = memo(function GraphicArtboard({ page, data, thumb
 
   return (
     <div ref={host} className="graph-artboard-host" aria-hidden={thumbnail || undefined}>
-      <div className="graph-artboard-size" style={{ width: page.width * scale, height: (section?.height ?? page.height) * scale }}>
-        <div className="graph-artboard" style={{
-          width: page.width, height: page.height, transform: `scale(${scale})`,
+      <div className="graph-artboard-size" style={{ width: page.width * scale, height: (section?.height ?? height) * scale }}>
+        <div ref={board} className="graph-artboard" style={{
+          width: page.width, height, transform: `scale(${scale})`,
           ...graphicPageStyle(page),
         }}>
           {visible.map((object) => {
@@ -53,10 +74,11 @@ export const GraphicArtboard = memo(function GraphicArtboard({ page, data, thumb
                 data-menu-reveal={onDishOpen ? (object === cover ? 'cover' : object.binding?.kind === 'category' ? 'category'
                   : object.binding?.kind === 'dish' && object.type !== 'video' ? 'dish'
                     : object.props?.semantic === 'heading' ? 'heading' : undefined) : undefined} style={{
-                left: object.x, top: object.y, width: object.width, height: object.height,
+                left: object.x, top: object.y + (object.props?.section === 'catalog-foot' ? catalogueGrowth : 0),
+                width: object.width, height: object.height + (object.props?.section === 'catalog-frame' ? catalogueGrowth : 0),
                 transform: `rotate(${object.rotation || 0}deg)`,
               }}>
-                <CanvasElement object={object} data={data} thumbnail={thumbnail} onDishOpen={object.type === 'catalog' ? onDishOpen : undefined} />
+                <CanvasElement object={object} data={data} thumbnail={thumbnail} pdfInk={page.pdfInk} onDishOpen={object.type === 'catalog' ? onDishOpen : undefined} />
               </div>
             )
           })}
@@ -167,8 +189,8 @@ export default function GraphicMenu({ data: catalog, document: source, device, p
           <ReadingMenu data={data} dishes={data.dishes} title={data.restaurant.name} onDishOpen={navigation.openDish} photos={theme.settings.showPhotos} />
         </div>}
         <main className="graph-menu__pages" aria-label={`Carta de ${data.restaurant.name}`} data-menu-index hidden={textList && !detailOpen}
-          style={checkoutOpen && firstPage ? {
-            '--order-cover-width': `${firstPage.width}px`,
+          style={firstPage ? {
+            '--menu-content-width': `${firstPage.width}px`,
             '--order-display': coverFont ? graphicFont(coverFont) : undefined,
           } : undefined}>
           {pages.length > 1 && <nav className="graph-menu__pages-nav" aria-label="Páginas de la carta"

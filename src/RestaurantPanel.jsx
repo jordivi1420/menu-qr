@@ -1,6 +1,6 @@
 import { notifyToast } from './ui/toast-store.js'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Plus } from 'lucide-react'
+import { ArrowLeft, FileUp, Plus } from 'lucide-react'
 import { DESIGN_EDITOR_PATH } from './app-routes.js'
 import AdminShell, { panelHref, panelSections } from './admin/AdminShell.jsx'
 import { GallerySkeleton, OverviewSkeleton, SectionSkeleton } from './admin/LoadingSkeleton.jsx'
@@ -12,6 +12,8 @@ import { AdminCategories, CategoryDialog, DeleteDialog, RestaurantForm } from '.
 import useAdminPreference from './admin/useAdminPreference.js'
 import useMenuQR from './admin/useMenuQR.js'
 import { graphicSnapshot, storePublishedGraphic } from './graphic/graphic-publication.js'
+import { getCustomGraphics, isGraphicDocument } from './graphic/graphic-model.js'
+import { newId } from './menu-data.js'
 import { findProductDependents, validateProduct } from './product-model.js'
 import ProductInspector from './products/ProductInspector.jsx'
 import ProductInventory from './products/ProductInventory.jsx'
@@ -19,9 +21,11 @@ import './admin/admin-tokens.css'
 import './restaurant-panel.css'
 import { useTenant } from './saas/TenantContext.js'
 import { canOpenSection } from './saas/permissions.js'
+import { samePublicDesign } from './saas/publication-design.js'
 
 const AnalyticsOverview = lazy(() => import('./admin/AnalyticsOverview.jsx'))
 const GraphicGallery = lazy(() => import('./graphic/GraphicGallery.jsx'))
+const PdfImportDialog = lazy(() => import('./graphic/PdfImportDialog.jsx'))
 const BrandIdentity = lazy(() => import('./design/BrandIdentity.jsx'))
 const ProductForm = lazy(() => import('./products/ProductForm.jsx'))
 const RestaurantOrders = lazy(() => import('./orders/RestaurantOrders.jsx'))
@@ -74,6 +78,8 @@ export default function RestaurantPanel({ data, updateData }) {
   const tenant = useTenant()
   const [route, setRoute] = useState(getRoute)
   const [editor, setEditor] = useState(null)
+  const [pdfImport, setPdfImport] = useState(false)
+  const pdfImportButton = useRef(null)
   const [categoryDialog, setCategoryDialog] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [selectedId, setSelectedId] = useState(null)
@@ -188,6 +194,25 @@ export default function RestaurantPanel({ data, updateData }) {
     (current) => storePublishedGraphic(current, graphicSnapshot(document, current.dishes)),
     tenant ? 'Plantilla aplicada al borrador. Publica la carta para mostrarla.' : 'Plantilla aplicada. La carta publicada se ha actualizado.',
   ), [save, Boolean(tenant)])
+
+  async function savePdfImport({ document, thumbnail }) {
+    const id = `pdf-${newId()}`
+    const graphicDraft = { ...document, originId: id }
+    const record = { id, name: document.name, document: graphicDraft, thumbnail }
+    const saved = await updateData(current => {
+      const previous = current.designEditor?.graphicDraft
+      const published = current.design?.graphicDocument
+      const templates = getCustomGraphics(current)
+      const matches = candidate => samePublicDesign({ graphicDocument: previous }, { graphicDocument: candidate })
+      if (isGraphicDocument(previous) && !matches(published) && !templates.some(item => matches(item.document))) {
+        const name = `Borrador anterior · ${previous.name || 'Carta'}`.slice(0, 65)
+        templates.unshift({ id: `personal-${newId()}`, name, document: { ...previous, name } })
+      }
+      return { ...current, designEditor: { ...current.designEditor, graphicDraft, graphicTemplates: [record, ...templates] } }
+    }, { waitForCommit: true })
+    if (!saved) throw new Error('No pudimos guardar el diseño. Revisa el espacio disponible o tus permisos de edición.')
+    openGalleryEditor()
+  }
 
   function openEditor(item = null, initialFocus) {
     restoreHeading.current = true
@@ -317,6 +342,7 @@ export default function RestaurantPanel({ data, updateData }) {
     || inspectable.reduce((first, dish) => !first || dish.name.localeCompare(first.name, 'es') < 0 ? dish : first, null)
   const hasContext = inProducts && !editor
   const publicationInHeader = tenant?.canPublish && !editor && ['designs', 'brand', 'restaurant', 'qr'].includes(section)
+  const canImportPdf = !editor && section === 'designs' && (!tenant || tenant.entitlements.modules.has('editor'))
   const layout = `admin-board${hasContext ? ' admin-board-context' : ''}${contextCollapsed ? ' admin-board-context-collapsed' : ''}`
 
   return <AdminShell restaurant={restaurant} section={section} editing={Boolean(editor)} onNavigate={navigate}
@@ -334,7 +360,12 @@ export default function RestaurantPanel({ data, updateData }) {
         {!editor && section === 'categories' && <button type="button" className="rp-button rp-primary" onClick={() => setCategoryDialog({ item: null })}>
           <Plus size={18} aria-hidden="true" /> Nueva categoría
         </button>}
-        {publicationInHeader && <Suspense fallback={null}><PublishMenuButton /></Suspense>}
+        {(canImportPdf || publicationInHeader) && <div className="admin-page-actions">
+          {canImportPdf && <button ref={pdfImportButton} className="rp-button rp-secondary" type="button" aria-haspopup="dialog" onClick={() => setPdfImport(true)}>
+            <FileUp size={17} aria-hidden="true" /> Importar PDF
+          </button>}
+          {publicationInHeader && <Suspense fallback={null}><PublishMenuButton /></Suspense>}
+        </div>}
       </header>}
 
       {section === 'overview' && <Suspense fallback={<OverviewSkeleton />}>
@@ -356,6 +387,12 @@ export default function RestaurantPanel({ data, updateData }) {
       {section === 'designs' && <Suspense fallback={<GallerySkeleton />}>
         <GraphicGallery data={data} onOpenEditor={tenant && !tenant.entitlements.modules.has('editor') ? undefined : openGalleryEditor}
           onChoose={tenant && !tenant.entitlements.modules.has('editor') ? undefined : openGalleryEditor} onApply={applyGalleryTemplate} />
+      </Suspense>}
+      {canImportPdf && pdfImport && <Suspense fallback={null}>
+        <PdfImportDialog data={data} onImport={savePdfImport} onClose={() => {
+          setPdfImport(false)
+          requestAnimationFrame(() => pdfImportButton.current?.focus())
+        }} />
       </Suspense>}
       {section === 'brand' && <Suspense fallback={<SectionSkeleton />}><BrandIdentity data={data} save={save} /></Suspense>}
       {section === 'restaurant' && <RestaurantForm restaurant={restaurant} onSave={(next) => save((current) => ({ ...current, restaurant: next }), 'Datos del restaurante guardados.')} />}

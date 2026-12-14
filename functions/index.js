@@ -7,7 +7,7 @@ import { DomainError, REGION, id, keyOf, record, requireThat } from './domain.js
 import { dashboard, planImpact, platformOperations, requestAccess as writeApplication } from './platform.js'
 import { prepareAccountRegistration, registerAccount } from './registrations.js'
 import { listTemplateDrafts, prepareTemplatePublication, templateOperations } from './templates.js'
-import { migrateMenu as storeMigration, prepareMenuPublication, prepareMigration, publishMenu as storePublication, syncPublishedCatalogue } from './menus.js'
+import { migrateMenu as storeMigration, prepareMenuPublication, prepareMigration, publishMenu as storePublication, registerProductVideo, syncPublishedCatalogue } from './menus.js'
 import { getTableOrderOptions as loadOrderOptions, readTableOrders as loadOrders, submitTableOrder as createOrder, updateTableOrder as updateOrder } from './orders.js'
 
 initializeApp()
@@ -60,8 +60,8 @@ async function execute(actor, action, input, mutate, prepare = undefined) {
   })
 }
 
-function callable(handler) {
-  return onCall(options, async request => {
+function callable(handler, overrides = {}) {
+  return onCall({ ...options, ...overrides }, async request => {
     try { return await handler(request, record(request.data)) }
     catch (error) {
       if (error instanceof DomainError) throw new HttpsError(error.code, error.message, error.details)
@@ -89,6 +89,9 @@ export const platformAction = callable((request, input) => {
 export const requestAccess = callable((request, input) => writeApplication(db, authenticated(request), input))
 export const publishMenu = callable((request, input) => execute(authenticated(request), 'publishMenu', input, storePublication, prepareMenuPublication))
 export const migrateMenu = callable((request, input) => execute(authenticated(request), 'migrateMenu', input, storeMigration, prepareMigration))
+export const validateProductVideo = callable((request, input) => registerProductVideo(db, authenticated(request), input), {
+  concurrency: 1, memory: '1GiB', timeoutSeconds: 180,
+})
 export const getTableOrderOptions = callable((request, input) => loadOrderOptions(db, input))
 export const submitTableOrder = callable((request, input) => createOrder(db, input))
 export const readTableOrders = callable((request, input) => loadOrders(db, authenticated(request), input))

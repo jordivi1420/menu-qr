@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { Timestamp } from 'firebase-admin/firestore'
 import { allowedModule, id, requireThat, slug } from './domain.js'
 import { MENU_DRAFT_AREAS, assertPayloadSize, migrationPayload, publicCatalogue, publicPayload, sourceMenu } from './menu-payload.js'
-import { checkRestaurantReferences, publishRestaurantAssets, storageReferences } from './media.js'
+import { checkRestaurantReferences, publishRestaurantAssets, storageReferences, validateProductVideoUpload } from './media.js'
 
 async function snapshot(context, refs) {
   return (context.tx ?? context.db).getAll(...refs)
@@ -21,6 +21,14 @@ async function authorizedPublisher(context, restaurantId) {
   const owned = await tenant(context, restaurantId)
   requireThat(['designs', 'editor', 'qr'].some(owned.allows), 'Tu suscripción no permite publicar cartas.', 'permission-denied')
   return owned
+}
+
+export async function registerProductVideo(db, actor, input) {
+  const { restaurantId, area, uploadId, format } = input
+  requireThat(area === 'products' || area === 'promotions', 'El apartado del producto no es válido.')
+  const owned = await tenant({ db, actor, now: Date.now() }, restaurantId)
+  requireThat(owned.data.ownerUid === actor.uid && owned.allows(area), 'Tu cuenta no tiene acceso a este catálogo.', 'permission-denied')
+  return validateProductVideoUpload(restaurantId, area, uploadId, format)
 }
 
 function draftRefs(restaurantRef) {
