@@ -249,7 +249,7 @@ export function resolveGraphicPage(page, device, mode = 'free') {
   if (device === 'desktop') return page
   const variant = page.variants?.[device]
   const cut = page.detailStartByDevice || {}
-  const layout = variant ? { ...page, ...variant, detailStart: variant.detailStart }
+  const layout = variant ? { ...page, ...variant, detailStart: variant.detailStart, motion: page.motion }
     : mode === 'adaptive' ? { ...reflowPage(page, device), detailStart: undefined } : page
   return Object.hasOwn(cut, device) ? { ...layout, detailStart: cut[device] } : layout
 }

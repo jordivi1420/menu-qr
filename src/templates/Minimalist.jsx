@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useCategoryAnalytics } from '../analytics/PublicMenuAnalytics.jsx'
 import { ChevronDown } from 'lucide-react'
-import { DishAction } from '../MenuInteraction.jsx'
+import { DishAction, SoldOutStamp } from '../MenuInteraction.jsx'
 import { getProductListing, ProductOfferLabel } from './DishOptions.jsx'
 import { DishPhoto, MenuLogo } from './MenuParts.jsx'
 import './minimalist.css'
@@ -83,15 +83,15 @@ export default function Minimalist({ data, date, settings, coverImage, onDishOpe
                         )}
                         <div className="minimalist__item-copy">
                           <h3>
-                            <DishAction dish={item.actionDish} photos={settings.showPhotos} open={onDishOpen}>{dish.name}</DishAction>
+                            <DishAction dish={item.actionDish} photos={settings.showPhotos} soldOut={!item.available} open={onDishOpen}>{dish.name}</DishAction>
                           </h3>
                           {settings.showDescriptions && dish.description && <p>{dish.description}</p>}
                         </div>
                         <div className="minimalist__amount">
                           <span>{item.priceText}</span>
-                          {!item.available && <span className="minimalist__sold">Agotado</span>}
                           <ProductOfferLabel label={item.offer} />
                         </div>
+                        {!item.available && <SoldOutStamp />}
                       </article>
                     ))}
                   </div>

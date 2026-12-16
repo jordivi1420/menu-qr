@@ -18,6 +18,13 @@
 .graph-element__video > .menu-video-feedback { color: inherit; padding: .4em; text-align: center; }
 .graph-element__play { position: absolute; inset: 50% auto auto 50%; display: grid; width: 46px; aspect-ratio: 1; place-items: center; border-radius: 50%; background: #1a1512ce; color: #fff8ea; transform: translate(-50%, -50%); }
 .graph-element__catalog { display: grid; align-content: start; gap: 10px; width: 100%; height: 100%; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.graph-element__catalog [data-graphic-catalog-position] {
+  --catalog-part-drag-x: 0px;
+  --catalog-part-drag-y: 0px;
+  position: relative;
+  left: calc(var(--catalog-part-x, 0px) + var(--catalog-part-drag-x));
+  top: calc(var(--catalog-part-y, 0px) + var(--catalog-part-drag-y));
+}
 .graph-catalog-category { margin: 0 0 6px; font-size: 1.08em; font-weight: 740; overflow-wrap: anywhere; }
 .graph-catalog-grid { display: grid; gap: 10px; }
 .graph-catalog-row { display: flex; min-width: 0; align-items: start; gap: 8px; padding-bottom: 7px; border-bottom: 1px solid currentColor; }

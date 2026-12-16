@@ -35,9 +35,10 @@ function moveCaret(element, point) {
 function editableValue(element) {
   if (element.childNodes.length === 1 && element.firstChild.nodeName === 'BR') return ''
   const transform = element.style.textTransform
-  if (transform) element.style.textTransform = 'none'
+  const transformed = getComputedStyle(element).textTransform !== 'none'
+  if (transformed) element.style.textTransform = 'none'
   const text = element.innerText.replace(/\r\n?/g, '\n')
-  if (transform) element.style.textTransform = transform
+  if (transformed) element.style.textTransform = transform
   return text
 }
 
@@ -99,7 +100,7 @@ function useScopePosition(editable, panel, visible) {
   return point
 }
 
-export default function InlineCanvasText({ object, data, initialPoint, onDraftChange, onCommit, onCancel }) {
+export default function InlineCanvasText({ object, data, initialPoint, onDraftChange, onCommit, onCancel, inFlow = false }) {
   const editable = useRef(null)
   const panel = useRef(null)
   const initial = useRef(getGraphicText(object, data))
@@ -109,9 +110,10 @@ export default function InlineCanvasText({ object, data, initialPoint, onDraftCh
   const capabilities = getGraphicTextCapabilities(object, data)
   const isBound = capabilities.kind !== 'free'
   const writable = capabilities.canLocal || capabilities.canOriginal
-  const showPanel = isBound || Boolean(error)
+  const showPanel = inFlow || isBound || Boolean(error)
   const point = useScopePosition(editable, panel, showPanel)
   const changed = value !== initial.current
+  const Editable = inFlow ? 'span' : 'div'
   const product = object.binding?.kind === 'dish' ? data.dishes.find(item => item.id === object.binding.id) : null
 
   function readDraft() {
@@ -140,7 +142,7 @@ export default function InlineCanvasText({ object, data, initialPoint, onDraftCh
 
   function commit(mode) {
     const next = readDraft()
-    if (mode === 'restore') {
+    if (mode === 'restore' && !inFlow) {
       const element = editable.current
       const measure = element.cloneNode(false)
       measure.style.visibility = 'hidden'
@@ -199,25 +201,30 @@ export default function InlineCanvasText({ object, data, initialPoint, onDraftCh
       {capabilities.note && <p>{capabilities.note}</p>}
       {error && <p role="alert" className="gi-inline-scope__error">{error}</p>}
       <div className="gi-inline-scope__actions">
-        {capabilities.canOriginal && <button type="button" className="gi-inline-scope__primary" disabled={!changed} onClick={() => commit('original')}>Actualizar dato original</button>}
-        {isBound && capabilities.canLocal && <button type="button" disabled={!changed} onClick={() => commit('local')}>Personalizar en este diseño</button>}
+        {capabilities.canOriginal && <button type="button" className="gi-inline-scope__primary" disabled={!changed} onClick={() => commit('original')}>
+          {inFlow ? 'Actualizar catálogo' : 'Actualizar dato original'}
+        </button>}
+        {capabilities.canLocal && (isBound || inFlow) && <button type="button" disabled={!changed} onClick={() => commit('local')}>
+          {inFlow ? 'Guardar en el diseño' : 'Personalizar en este diseño'}
+        </button>}
         {(capabilities.canRestore || isBound && capabilities.canLocal && changed) && <button type="button" onClick={() => capabilities.canRestore ? commit('restore') : onCancel?.()}>
           <RotateCcw size={14} aria-hidden="true" /> Restaurar valor vinculado
         </button>}
         {capabilities.kind === 'derived' && product && <a href={`/panel?section=products&q=${encodeURIComponent(product.name)}`} target="_blank" rel="noreferrer">
           Abrir Productos <ArrowUpRight size={14} aria-hidden="true" />
         </a>}
-        {!isBound && error && <button type="button" className="gi-inline-scope__primary" onClick={() => commit('local')}>Guardar texto</button>}
+        {!inFlow && !isBound && error && <button type="button" className="gi-inline-scope__primary" onClick={() => commit('local')}>Guardar texto</button>}
       </div>
     </div>,
     document.body,
   )
 
   return <>
-    <div ref={editable} className="gi-inline-text" data-canvas-edit data-placeholder={writable ? 'Escribe aquí' : 'Sin texto vinculado'}
+    <Editable ref={editable} className={`gi-inline-text${inFlow ? ' gi-inline-text--catalogue' : ''}`} data-canvas-edit
+      data-placeholder={writable ? 'Escribe aquí' : 'Sin texto vinculado'}
       role="textbox" aria-label={`Editar ${object.name || 'texto'}`} aria-multiline={capabilities.kind !== 'editable' || capabilities.canLocal} aria-readonly={!writable}
       aria-invalid={error ? true : undefined} tabIndex={0} contentEditable={writable ? 'plaintext-only' : false} spellCheck={writable}
-      style={{ ...inlineGraphicTextStyle(object, initial.current), minHeight: object.height }}
+      style={inFlow ? undefined : { ...inlineGraphicTextStyle(object, initial.current), minHeight: object.height }}
       onPointerDown={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()}
       onInput={() => { setError(''); report() }}
       onBlur={event => {

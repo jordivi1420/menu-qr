@@ -25,7 +25,9 @@ const browserNames = {
 const browserAliases = { 'samsung internet': 'samsung', 'microsoft edge': 'edge', otro: 'other' }
 const shortDate = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short' })
 const longDate = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium' })
+const fullDate = new Intl.DateTimeFormat('es-CO', { dateStyle: 'long' })
 const monthLabel = new Intl.DateTimeFormat('es-CO', { month: 'short' })
+const monthDetail = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric' })
 const sortNames = new Intl.Collator('es-CO', { sensitivity: 'base' })
 const dailyKey = (date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000
 const hourLabel = (hour) => `${String(hour).padStart(2, '0')}:00`
@@ -62,10 +64,11 @@ function timelineFor(period, range) {
         : shiftDay(start, index * step).getTime()
     const label = period === 'today' ? hourLabel(index)
       : period === 'year' ? monthLabel.format(date) : shortDate.format(date)
-    let detail = label
+    let detail = period === 'today' ? `${fullDate.format(date)}, ${label}`
+      : period === 'year' ? monthDetail.format(date) : fullDate.format(date)
     if (period === '90d') {
       const last = shiftDay(new Date(date), Math.min(step, range.days - index * step) - 1)
-      detail = `${shortDate.format(date)} – ${shortDate.format(last)}`
+      detail = fullDate.formatRange(date, last)
     }
     return { label, detail, start: date, visits: 0, products: 0 }
   })
@@ -139,6 +142,8 @@ export function buildAnalyticsReport(events, { period = '7d', now = new Date(), 
   const campaignCounts = { combo: 0, promotion: 0 }
   const catalog = new Map(products.map((product) => [product.id, product]))
   const categoryNames = new Map(categories.map((category) => [category.id, category.name]))
+  let hasActivity = false
+  let hasPrevious = false
 
   function addCategory(event, product, field) {
     const id = event.categoryId || product?.categoryId
@@ -155,8 +160,15 @@ export function buildAnalyticsReport(events, { period = '7d', now = new Date(), 
   for (const event of events || []) {
     if (!event || !Number.isFinite(event.timestamp) || (restaurantId && event.restaurantId !== restaurantId)) continue
     const { timestamp } = event
-    if (timestamp >= range.previousStart && timestamp <= range.previousEnd && timestamp < range.start) addTotals(previous, event)
-    if (timestamp < range.start || timestamp > range.end) continue
+    if (timestamp > range.end) continue
+    hasActivity = true
+    if (timestamp < range.start) {
+      if (timestamp >= range.previousStart && timestamp <= range.previousEnd) {
+        hasPrevious = true
+        addTotals(previous, event)
+      }
+      continue
+    }
     addTotals(totals, event)
     if (event.type === 'category_view') {
       addCategory(event, null, 'views')
@@ -214,11 +226,13 @@ export function buildAnalyticsReport(events, { period = '7d', now = new Date(), 
   return {
     period,
     range,
+    hasActivity,
+    hasPrevious,
     metrics: {
-      visits: metric(totals.visits, previous.visits),
-      qr: metric(totals.qr, previous.qr),
-      products: metric(totals.products, previous.products),
-      visitors: metric(totals.visitors.size, previous.visitors.size),
+      visits: metric(totals.visits, hasPrevious ? previous.visits : null),
+      products: metric(totals.products, hasPrevious ? previous.products : null),
+      qr: metric(totals.qr, hasPrevious ? previous.qr : null),
+      visitors: metric(totals.visitors.size, hasPrevious ? previous.visitors.size : null),
     },
     timeline,
     devices: distribution(deviceCounts, deviceNames, totals.visits),
@@ -245,8 +259,8 @@ export function analyticsCsv(report) {
   const { range, metrics, ranking } = report
   const indicators = [
     ['Visitas a la carta digital', metrics.visits],
-    ['Accesos identificados por QR', metrics.qr],
     ['Consultas de productos', metrics.products],
+    ['Accesos identificados por QR', metrics.qr],
     ['Visitantes únicos estimados', metrics.visitors],
   ]
   const rows = [

@@ -3,7 +3,7 @@ import { useCategoryAnalytics } from '../analytics/PublicMenuAnalytics.jsx'
 import {
   ArrowDown, MapPin, Utensils,
 } from 'lucide-react'
-import { DishAction } from '../MenuInteraction.jsx'
+import { DishAction, SoldOutStamp } from '../MenuInteraction.jsx'
 import { getProductListing, ProductOfferLabel } from './DishOptions.jsx'
 import { DishPhoto, MenuLogo } from './MenuParts.jsx'
 import './Gastronomic.css'
@@ -17,15 +17,15 @@ function DishCard({ dish, products, date, settings, open }) {
       )}
       <div className="menu-dish__body">
         <h3>
-          <DishAction dish={item.actionDish} photos={settings.showPhotos} open={open}>{dish.name}</DishAction>
+          <DishAction dish={item.actionDish} photos={settings.showPhotos} soldOut={!item.available} open={open}>{dish.name}</DishAction>
         </h3>
         {settings.showDescriptions && dish.description && <p>{dish.description}</p>}
         <div className="menu-dish__meta">
           <span className="menu-price">{item.priceText}</span>
-          {!item.available && <span className="menu-sold-out">Agotado</span>}
           <ProductOfferLabel label={item.offer} />
         </div>
       </div>
+      {!item.available && <SoldOutStamp />}
     </article>
   )
 }

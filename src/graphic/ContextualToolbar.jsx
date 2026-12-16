@@ -3,10 +3,11 @@ import {
   AlignCenter, AlignEndHorizontal, AlignHorizontalDistributeCenter, AlignLeft,
   AlignRight, AlignStartHorizontal, AlignVerticalDistributeCenter, Bold, ChevronLeft, ChevronRight, Circle, Copy, Film,
   FlipHorizontal2, FlipVertical2, Group as GroupIcon, Image as ImageIcon, Italic, LayoutGrid, Layers3, Link2, LockKeyhole, Minus, MoveVertical,
-  Pencil, RectangleHorizontal, Shapes, Sparkles, Strikethrough, Trash2, Type, Underline, Ungroup, UnlockKeyhole,
+  Pencil, RectangleHorizontal, RotateCcw, Shapes, Sparkles, Strikethrough, Trash2, Type, Underline, Ungroup, UnlockKeyhole,
 } from 'lucide-react';
 import { Action, ColorField, FontSelector, Group, IconAction, NumberField, RangeField, SelectField, TextField, ToggleField, Upload, labelOptions } from './editor-controls.jsx';
-import { getGraphicText } from './graphic-text.js';
+import { getGraphicText, getGraphicTextCapabilities } from './graphic-text.js';
+import { CATALOGUE_PART_LIMIT } from './graphic-catalogue-parts.js';
 import { graphicProductFields, graphicProductLink, graphicVariantOptions, PRODUCT_BINDINGS } from './product-bindings.js';
 
 const alignments = labelOptions([['left', 'Izquierda'], ['center', 'Centro'], ['right', 'Derecha'], ['justify', 'Justificado']]);
@@ -72,7 +73,7 @@ export function LayoutActions({ editor, multiple, canUngroup, canDistribute = fa
   </div>;
 }
 
-function ToolStrip({ children }) {
+function ToolStrip({ children, label = 'Herramientas del elemento' }) {
   const toolbar = useRef(null);
   const scroller = useRef(null);
   const tools = useRef(null);
@@ -105,7 +106,7 @@ function ToolStrip({ children }) {
     viewport.scrollBy({ left: direction * Math.max(96, viewport.clientWidth - 36) });
   }
 
-  return <div ref={toolbar} className="ge-contextbar ge-context-selected" role="toolbar" aria-label="Herramientas del elemento">
+  return <div ref={toolbar} className="ge-contextbar ge-context-selected" role="toolbar" aria-label={label}>
     <div ref={scroller} id={scrollId} className="ge-context-scroll" onScroll={syncScroll}>
       <div ref={tools} className="ge-context-tools">{children}</div>
     </div>
@@ -116,9 +117,66 @@ function ToolStrip({ children }) {
   </div>;
 }
 
+export function CataloguePartToolbar({ part, offset, onBlock, onProperties, onReset, onEditText, onSelectStamp }) {
+  return <ToolStrip label="Herramientas del componente del catálogo">
+    <Action icon={Layers3} onClick={onBlock}>Catálogo completo</Action>
+    <div className="ge-context-divider" />
+    <button type="button" className="ge-context-name" title={part.label} onClick={onProperties}>{part.label}</button>
+    {onEditText && <IconAction label="Editar texto del componente" icon={Pencil} onClick={onEditText} />}
+    {onSelectStamp && <IconAction label="Seleccionar sello de agotado" icon={Sparkles} onClick={onSelectStamp} />}
+    <IconAction label="Restablecer posición del componente" icon={RotateCcw} onClick={onReset} disabled={!offset.x && !offset.y} />
+  </ToolStrip>;
+}
+
+function CatalogueTextFields({ element, data, onSave, productLink }) {
+  const text = getGraphicText(element, data);
+  const options = getGraphicTextCapabilities(element, data);
+  const [draft, setDraft] = useState(null);
+  const [error, setError] = useState('');
+  const value = draft ?? text;
+  const writable = options.canLocal || options.canOriginal;
+
+  function save(mode) {
+    const result = onSave({ text: value, mode });
+    setError(result.error || '');
+    if (result.ok) setDraft(null);
+  }
+
+  return <Group title="Contenido" open>
+    <TextField label={element.binding?.field === 'price' ? 'Precio' : 'Texto'} value={value}
+      area={element.binding?.field === 'description'} maxLength={500} readOnly={!writable}
+      change={(next) => { setDraft(next); setError(''); }} />
+    {options.note && <p className="ge-muted">{options.note}</p>}
+    {error && <p className="ge-inline-error" role="alert">{error}</p>}
+    {options.canLocal && <Action disabled={value === text} icon={Pencil} onClick={() => save('local')}>Guardar en el diseño</Action>}
+    {options.canOriginal && <Action disabled={value === text} onClick={() => save('original')}>Actualizar catálogo</Action>}
+    {options.canRestore && <Action icon={RotateCcw} onClick={() => save('restore')}>Recuperar texto del catálogo</Action>}
+    {!writable && productLink && <a className="ge-button" href={productLink} target="_blank" rel="noreferrer">Editar en Productos</a>}
+  </Group>;
+}
+
+export function CataloguePartInspector({ part, offset, onChange, onBlock, textElement, data, onSaveText, onSelectStamp, productLink }) {
+  return <div className="ge-inspector-inner">
+    <div className="ge-inspector-title"><LayoutGrid size={21} aria-hidden="true" /><div><h3>{part.label}</h3><p>Componente del catálogo</p></div></div>
+    {textElement && <CatalogueTextFields element={textElement} data={data} onSave={onSaveText} productLink={productLink} />}
+    <Group title="Posición" open>
+      <div className="ge-pair">
+        <NumberField label="Desplazamiento X" value={offset.x} min={-CATALOGUE_PART_LIMIT} max={CATALOGUE_PART_LIMIT}
+          suffix="px" change={(x) => onChange({ ...offset, x })} />
+        <NumberField label="Desplazamiento Y" value={offset.y} min={-CATALOGUE_PART_LIMIT} max={CATALOGUE_PART_LIMIT}
+          suffix="px" change={(y) => onChange({ ...offset, y })} />
+      </div>
+      <Action icon={RotateCcw} disabled={!offset.x && !offset.y} onClick={() => onChange({ x: 0, y: 0 })}>Restablecer posición</Action>
+    </Group>
+    {onSelectStamp && <Action icon={Sparkles} onClick={onSelectStamp}>Seleccionar sello de agotado</Action>}
+    {!textElement && productLink && <a className="ge-button" href={productLink} target="_blank" rel="noreferrer">Editar en Productos</a>}
+    <Action icon={Layers3} onClick={onBlock}>Seleccionar catálogo completo</Action>
+  </div>;
+}
+
 export default function ContextualToolbar({ selected, editor, onProperties }) {
   const object = selected.length === 1 ? selected[0] : null;
-  if (!selected.length) return <div className="ge-contextbar ge-context-idle"><span><RectangleHorizontal size={16} aria-hidden="true" />{editor.page.name}</span><small>{Math.round(editor.page.width)} × {Math.round(editor.page.height)} px</small></div>;
+  if (!selected.length) return null;
 
   const style = object?.style || {};
   const editable = selected.filter(({ locked }) => !locked);
@@ -129,6 +187,7 @@ export default function ContextualToolbar({ selected, editor, onProperties }) {
   const image = object?.type === 'image';
   const ink = ['icon', 'ornament'].includes(object?.type) ? 'color' : object?.type === 'line' ? 'borderColor' : 'fill';
   return <ToolStrip key={selected.map(({ id }) => id).join(':')}>
+    <IconAction label="Herramientas de página" icon={RectangleHorizontal} onClick={() => editor.select(null)} />
     <button type="button" className="ge-context-name" title="Ir a propiedades" onClick={onProperties}>{object?.name || `${selected.length} objetos`}</button>
     {object && !object.locked && <>
       <div className="ge-context-divider" />

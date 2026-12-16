@@ -6,15 +6,18 @@ import {
 } from 'lucide-react';
 import BrandLogo from '../admin/BrandLogo.jsx';
 import { DESIGN_GALLERY_PATH } from '../app-routes.js';
-import { resolveMenuMotion } from '../menu-motion.js';
+import { resolveMenuMotion, resolvePageMotion } from '../menu-motion.js';
+import { getProductPricing } from '../product-model.js';
 import CanvasEditor from './CanvasEditor.jsx';
-import ContextualToolbar, { ObjectInspector } from './ContextualToolbar.jsx';
+import ContextualToolbar, { CataloguePartInspector, CataloguePartToolbar, ObjectInspector } from './ContextualToolbar.jsx';
 import GraphicGallery from './GraphicGallery.jsx';
 import GraphicMenu from './GraphicMenu.jsx';
 import { DataLibrary, ElementsLibrary, HistoryPanel, ImagesLibrary, LayersPanel, PageFields, PageManager } from './GraphicSidePanels.jsx';
 import MotionSettings from './MotionSettings.jsx';
+import { PageMotionSettings, PageToolbar } from './PageMotionControls.jsx';
 import { Action, IconAction, TextField } from './editor-controls.jsx';
 import { getGraphicCoverHeight } from './graphic-sections.js';
+import { cataloguePartIdentity, cataloguePartOffset, catalogueTextElement, graphicCataloguePart } from './graphic-catalogue-parts.js';
 import useGraphicEditor from './useGraphicEditor.js';
 import './graphic-editor.css';
 
@@ -71,12 +74,15 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
   const [inspector, setInspector] = useState('properties');
   const [preview, setPreview] = useState(false);
   const [previewRevision, setPreviewRevision] = useState(0);
+  const [motionScope, setMotionScope] = useState('document');
+  const [catalogueSelection, setCatalogueSelection] = useState(null);
+  const [pageMotionRevision, setPageMotionRevision] = useState(0);
   const [showGrid, setShowGrid] = useState(false);
   const [snap, setSnap] = useState(true);
   const [zoom, setZoom] = useState(null);
   const [canvasScale, setCanvasScale] = useState(1);
   const [recenterKey, setRecenterKey] = useState(0);
-  const [fitMode, setFitMode] = useState(() => window.innerWidth < 680 ? 'width' : 'contain');
+  const [fitMode, setFitMode] = useState(() => window.innerWidth < 680 ? 'width' : 'design');
   const [textDraft, setTextDraft] = useState(null);
   const [inlineRequest, setInlineRequest] = useState(null);
   const requestSequence = useRef(0);
@@ -86,13 +92,27 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
   const more = useRef(null);
   const previewButton = useRef(null);
   const motionTestButton = useRef(null);
+  const motionDuration = useRef(null);
   const previewArea = useRef(null);
   const openedFromMotion = useRef(false);
   const selected = editor.page?.objects.filter(({ id }) => editor.selectedIds.includes(id)) || [];
   const selectedObject = selected.length === 1 ? selected[0] : null;
+  const cataloguePage = `${editor.document.templateId}:${editor.pageId}:${editor.device}`;
+  const cataloguePart = selectedObject?.type === 'catalog' && !selectedObject.hidden && !selectedObject.locked
+    && catalogueSelection?.page === cataloguePage && catalogueSelection.objectId === selectedObject.id ? catalogueSelection : null;
+  const partOffset = cataloguePart ? cataloguePartOffset(selectedObject, cataloguePart.key) : null;
+  const partText = cataloguePart ? catalogueTextElement(selectedObject, cataloguePart.key) : null;
+  const partIdentity = cataloguePart ? cataloguePartIdentity(cataloguePart.key) : null;
+  const partProduct = ['row', 'name', 'description', 'price', 'photo'].includes(partIdentity?.kind)
+    ? data.dishes.find(({ id }) => id === partIdentity.id) : null;
+  const stockPart = partProduct && !getProductPricing(partProduct, data.dishes).available ? {
+    objectId: cataloguePart.objectId, key: graphicCataloguePart('sold-out', partProduct.id), label: `Sello de agotado de ${partProduct.name}`,
+  } : null;
   const currentTool = libraryTools.find(({ id }) => id === tool);
   const currentDevice = devices.find(({ id }) => id === editor.device) || devices[0];
   const motion = resolveMenuMotion(editor.document.motion, editor.document.templateId);
+  const pageMotion = resolvePageMotion(editor.page, editor.document);
+  const hasPageAnimations = editor.document.pages.some((page) => resolvePageMotion(page, editor.document).preset !== 'none');
   const shownZoom = zoom ?? canvasScale;
   const percentage = Math.round(shownZoom * 100);
   const showCoverGuide = editor.document.pages[0]?.id === editor.pageId
@@ -154,6 +174,30 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
     setPreviewRevision((revision) => revision + 1);
   }
 
+  function openPageMotion(focusDuration) {
+    setMotionScope('page');
+    setTool('motion');
+    setPane('library');
+    requestAnimationFrame(() => {
+      const duration = motionDuration.current;
+      if (focusDuration && duration && !duration.matches(':disabled')) duration.focus();
+      else {
+        const checked = root.current?.querySelector('.ge-page-motion input[type="radio"]:checked');
+        const first = root.current?.querySelector('.ge-page-motion__option input');
+        (checked?.getClientRects().length ? checked : first)?.focus();
+      }
+    });
+  }
+
+  function setPageEntrance(change, play) {
+    if (editor.setPageMotion(change) && play) setPageMotionRevision((revision) => revision + 1);
+  }
+
+  function playPageEntrance() {
+    setPane('canvas');
+    setPageMotionRevision((revision) => revision + 1);
+  }
+
   function fullScreen() {
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
     else root.current?.requestFullscreen?.().catch(() => {});
@@ -166,8 +210,28 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
   }
 
   function select(ids) {
+    setCatalogueSelection(null);
     editor.select(ids);
     if (Array.isArray(ids) && ids.length || typeof ids === 'string') setInspector('properties');
+  }
+
+  function selectCataloguePart(part) {
+    setCatalogueSelection({ ...part, page: cataloguePage });
+    editor.select(part.objectId);
+    setInspector('properties');
+  }
+
+  function moveCataloguePart(position) {
+    if (cataloguePart) editor.setCataloguePartOffset(cataloguePart.objectId, cataloguePart.key, position);
+  }
+
+  function selectCatalogueBlock() {
+    setCatalogueSelection(null);
+  }
+
+  function editCataloguePart(part) {
+    setPane('canvas');
+    setInlineRequest({ id: part.objectId, part, key: ++requestSequence.current });
   }
 
   function openProperties() {
@@ -190,10 +254,15 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
       if (event.defaultPrevented || action || event.target.closest?.('input, textarea, select, [contenteditable]')) return;
       if (event.key === 'Escape') {
         if (preview) showPreview(false);
-        else editor.select(null);
+        else select(null);
         return;
       }
       if (preview) return;
+      if (event.key === 'F2' && partText) {
+        event.preventDefault();
+        editCataloguePart(cataloguePart);
+        return;
+      }
       if (event.key === 'F2' && selectedObject?.type === 'text' && !selectedObject.locked) {
         event.preventDefault();
         editOnCanvas(selectedObject.id);
@@ -202,27 +271,29 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
       const mod = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
       if (mod) {
+        if (cataloguePart && ['c', 'd', 'g'].includes(key)) return;
         const commands = {
           z: event.shiftKey ? editor.redo : editor.undo,
           y: editor.redo, s: editor.saveDraft, d: editor.duplicate,
           c: copy, v: editor.paste, g: event.shiftKey ? editor.ungroup : editor.group,
-          a: () => editor.select(editor.page.objects.filter(({ hidden, locked }) => !hidden && !locked).map(({ id }) => id)),
+          a: () => select(editor.page.objects.filter(({ hidden, locked }) => !hidden && !locked).map(({ id }) => id)),
         };
         if (commands[key]) { event.preventDefault(); commands[key](); }
         return;
       }
       if (!selected.length) return;
-      if (key === 'delete' || key === 'backspace') { event.preventDefault(); editor.remove(); return; }
+      if (key === 'delete' || key === 'backspace') { event.preventDefault(); if (!cataloguePart) editor.remove(); return; }
       const move = { arrowup: [0, -1], arrowdown: [0, 1], arrowleft: [-1, 0], arrowright: [1, 0] }[key];
       if (move && event.target.getAttribute?.('role') !== 'tab') {
         event.preventDefault();
         const factor = event.shiftKey ? 10 : 1;
-        editor.transform(Object.fromEntries(selected.filter(({ locked }) => !locked).map(({ id, x, y }) => [id, { x: x + move[0] * factor, y: y + move[1] * factor }])));
+        if (partOffset) moveCataloguePart({ x: partOffset.x + move[0] * factor, y: partOffset.y + move[1] * factor });
+        else editor.transform(Object.fromEntries(selected.filter(({ locked }) => !locked).map(({ id, x, y }) => [id, { x: x + move[0] * factor, y: y + move[1] * factor }])));
       }
     }
     window.addEventListener('keydown', keyboard);
     return () => window.removeEventListener('keydown', keyboard);
-  }, [action, editor, preview, selected, selectedObject]);
+  }, [action, cataloguePart, editor, partOffset, partText, preview, selected, selectedObject]);
 
   if (!editor.page) return <div className="ge-loading" role="status"><p>Cargando editor de diseño…</p></div>;
 
@@ -270,7 +341,17 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
             {tool === 'text' && <ElementsLibrary data={data} insert={insert} onlyText />}
             {tool === 'photos' && <ImagesLibrary data={data} editor={editor} insert={insert} />}
             {tool === 'data' && <DataLibrary data={data} insert={insert} />}
-            {tool === 'motion' && <MotionSettings motion={motion} onChange={(next) => editor.patchDocument({ motion: next })} onTest={() => showPreview(true, true)} testButtonRef={motionTestButton} />}
+            {tool === 'motion' && <>
+              <div className="ge-motion-scope" role="group" aria-label="Alcance de la animación">
+                <Action aria-pressed={motionScope === 'page'} onClick={() => setMotionScope('page')}>Esta página</Action>
+                <Action aria-pressed={motionScope === 'document'} onClick={() => setMotionScope('document')}>Ajuste general</Action>
+              </div>
+              {motionScope === 'page' ? <PageMotionSettings page={editor.page} motion={pageMotion} activeAnywhere={hasPageAnimations}
+                onChange={setPageEntrance} onPlay={playPageEntrance} onApplyAll={() => editor.setPageMotion(pageMotion, { all: true })}
+                onClearAll={() => editor.setPageMotion({ preset: 'none' }, { all: true })} onInherit={() => editor.setPageMotion(null)}
+                durationRef={motionDuration} />
+                : <MotionSettings motion={motion} onChange={(next) => editor.patchDocument({ motion: next })} onTest={() => showPreview(true, true)} testButtonRef={motionTestButton} />}
+            </>}
             {tool === 'pages' && <PageManager editor={editor} confirmRemove={() => ask('page')} />}
             {tool === 'history' && <HistoryPanel editor={editor} />}
           </div>
@@ -298,18 +379,27 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
             <button className="ge-zoom-value" type="button" aria-label={`Restablecer zoom al 100%, actual ${percentage}%`}
               title="Restablecer zoom al 100%" onClick={resetZoom}>{percentage}%</button>
             </>}
-            {preview && motion.preset !== 'none' && motion.intensity > 0 && <IconAction label="Repetir animación" icon={RotateCcw} onClick={replayMotion} />}
+            {preview && hasPageAnimations && <IconAction label="Repetir animación" icon={RotateCcw} onClick={replayMotion} />}
             <IconAction label={preview ? 'Pantalla completa' : 'Ajustar diseño a pantalla'} icon={Maximize2}
               aria-pressed={preview ? undefined : zoom === null && fitMode === 'contain'} onClick={preview ? fullScreen : fitScreen} className="ge-fit-action" />
           </div>
         </div>
-        {!preview && <ContextualToolbar selected={selected} editor={editor} onProperties={openProperties} />}
-        {preview ? <div className="ge-preview-space" ref={previewArea} tabIndex={-1}><div className="ge-preview-sheet" data-device={editor.device}><GraphicMenu key={previewRevision} data={data} document={editor.document} device={editor.device} preview /></div></div> : <div className="ge-canvas-space" aria-label={`${currentDevice.name}, ${editor.page.width} por ${editor.page.height} píxeles`}>
+        {!preview && (cataloguePart ? <CataloguePartToolbar part={cataloguePart} offset={partOffset} onBlock={selectCatalogueBlock}
+          onProperties={openProperties} onReset={() => moveCataloguePart({ x: 0, y: 0 })}
+          onEditText={partText ? () => editCataloguePart(cataloguePart) : undefined}
+          onSelectStamp={stockPart ? () => selectCataloguePart(stockPart) : undefined} />
+          : selected.length ? <ContextualToolbar selected={selected} editor={editor} onProperties={openProperties} />
+          : <PageToolbar editor={editor} motion={pageMotion} motionOpen={tool === 'motion' && motionScope === 'page'}
+            onEdit={openProperties} onTemplates={() => { setTool('templates'); setPane('library'); }} onMotion={openPageMotion}
+            onPosition={() => { setInspector('layers'); setPane('inspector'); }} />)}
+        {preview ? <div className="ge-preview-space" ref={previewArea} tabIndex={-1}><div className="ge-preview-sheet" data-device={editor.device}><GraphicMenu key={previewRevision} data={data} document={editor.document} device={editor.device} preview /></div></div> : <div className="ge-canvas-space" aria-label={`Lienzo para ${currentDevice.name.toLowerCase()}`}>
           <CanvasEditor page={editor.page} data={data} selectedIds={editor.selectedIds} onSelect={select} onTransform={editor.transform}
+            cataloguePart={cataloguePart} onSelectCataloguePart={selectCataloguePart} onMoveCataloguePart={editor.setCataloguePartOffset}
+            onEditCatalogueTextCommit={editor.editCatalogueText}
             onInsert={(type, point, payload) => insert({ ...payload, type }, point)} onEditTextCommit={editor.editText}
             onTextDraftChange={setTextDraft} inlineRequest={inlineRequest} coverGuide={showCoverGuide ? getGraphicCoverHeight(editor.page) : undefined}
             zoom={zoom} fitMode={fitMode} onZoomChange={setZoom} onScaleChange={setCanvasScale} recenterKey={recenterKey}
-            showGrid={showGrid} snap={snap} device={editor.device} />
+            showGrid={showGrid} snap={snap} device={editor.device} entranceMotion={pageMotion} entranceRevision={pageMotionRevision} />
           {!editor.page.objects.length && <div className="ge-canvas-empty"><p>La página está vacía.</p><Action icon={Shapes} onClick={() => { setTool('elements'); setPane('library'); }}>Insertar elementos</Action></div>}
         </div>}
         {!preview && <div className="ge-canvas-footer">
@@ -324,13 +414,19 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
           <button type="button" aria-pressed={inspector === 'layers'} onClick={() => setInspector('layers')}><Layers3 size={16} aria-hidden="true" />Capas</button>
         </div>
         <div className="ge-inspector-body">
-          {inspector === 'layers' ? <LayersPanel selected={selected} editor={editor} showProperties={openProperties} /> : selected.length
+          {inspector === 'layers' ? <LayersPanel selected={selected} editor={editor} showProperties={openProperties} />
+            : cataloguePart ? <CataloguePartInspector key={`${cataloguePart.objectId}:${cataloguePart.key}`} part={cataloguePart} offset={partOffset}
+              onChange={moveCataloguePart} onBlock={selectCatalogueBlock} textElement={partText} data={data}
+              onSaveText={(change) => editor.editCatalogueText(cataloguePart.objectId, cataloguePart.key, change)}
+              onSelectStamp={stockPart ? () => selectCataloguePart(stockPart) : undefined}
+              productLink={partProduct ? `/panel?section=products&q=${encodeURIComponent(partProduct.name)}` : undefined} />
+            : selected.length
             ? <ObjectInspector object={selectedObject} selected={selected} editor={editor} data={data} textDraft={textDraft} onEditText={editOnCanvas} />
             : <PageFields editor={editor} />}
         </div>
         <div className="ge-inspector-footer">
           <Action icon={ClipboardPaste} disabled={!clip} onClick={() => editor.paste()}>Pegar</Action>
-          <Action onClick={copy} disabled={!selected.length}>Copiar</Action>
+          <Action onClick={copy} disabled={!selected.length || Boolean(cataloguePart)}>Copiar</Action>
         </div>
       </aside>}
     </div>

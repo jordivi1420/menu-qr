@@ -1,0 +1,70 @@
+1
+00:00:00,500 --> 00:00:05,110
+Con CartaViva, un restaurante puede
+publicar su carta digital y recibir pedidos
+
+2
+00:00:05,150 --> 00:00:06,743
+directamente desde la mesa.
+
+3
+00:00:08,600 --> 00:00:12,792
+Desde el mismo panel, el restaurante
+revisa la actividad de su carta,
+
+4
+00:00:13,075 --> 00:00:16,230
+organiza el catálogo y
+configura los platos que ofrece.
+
+5
+00:00:28,500 --> 00:00:30,892
+El restaurante elige una plantilla,
+
+6
+00:00:31,100 --> 00:00:33,480
+la adapta a su marca y publica la carta.
+
+7
+00:00:43,300 --> 00:00:46,942
+Puede actualizar el diseño y
+seguir usando el mismo código QR.
+
+8
+00:00:51,500 --> 00:00:55,692
+En la mesa, el cliente escanea el
+QR y abre la carta en su celular.
+
+9
+00:01:03,500 --> 00:01:06,193
+Puede tocar cualquier plato
+para ver los detalles.
+
+10
+00:01:14,400 --> 00:01:18,230
+El cliente elige su plato,
+revisa el total e indica su mesa.
+
+11
+00:01:26,300 --> 00:01:29,255
+Envía el pedido y paga en
+efectivo en el restaurante.
+
+12
+00:01:34,400 --> 00:01:35,830
+El pedido llega al panel.
+
+13
+00:01:37,500 --> 00:01:41,055
+El restaurante puede ver qué pidió
+la mesa y actualizar su estado.
+
+14
+00:01:46,400 --> 00:01:52,418
+Planeamos ofrecer CartaViva por suscripción
+mensual para restaurantes, empezando por Colombia.
+
+15
+00:01:53,550 --> 00:01:56,368
+Los clientes podrán
+consultar la carta gratis.

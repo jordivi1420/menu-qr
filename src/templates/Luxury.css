@@ -286,13 +286,6 @@
   font-weight: 650;
 }
 
-.luxury-unavailable {
-  padding: 2px 8px;
-  border: 1px solid var(--luxury-line);
-  color: var(--theme-primary);
-  white-space: nowrap;
-}
-
 .luxury-video { display: inline-flex; align-items: center; gap: 5px; }
 
 .luxury-empty {

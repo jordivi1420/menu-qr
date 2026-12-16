@@ -3,11 +3,12 @@ import { productEventDetails, useVideoAnalytics } from '../analytics/PublicMenuA
 import { ChefHat, Coffee, Croissant, Fish, Flame, ImageOff, Leaf, MapPin, Martini, Pizza, Play, Sparkles, Utensils } from 'lucide-react'
 import { formatPrice, formatProductPrice, productVideoSource, videoSource } from '../menu-data.js'
 import { getProductPhoto, getProductPricing } from '../product-model.js'
-import { DishAction } from '../MenuInteraction.jsx'
+import { DishAction, SoldOutStamp } from '../MenuInteraction.jsx'
 import { BrandMark } from '../shared.jsx'
 import { publicLink } from '../design/block-registry.js'
 import UploadedProductVideo from '../templates/UploadedProductVideo.jsx'
 import { graphicCatalogueLayout } from './graphic-catalogue-layout.js'
+import { cataloguePartOffset, cataloguePartText, graphicCataloguePart } from './graphic-catalogue-parts.js'
 import { pdfInkAppearance } from './pdf-import-layout.js'
 import { graphicBinding } from './graphic-model.js'
 import { graphicFont } from './graphic-fonts.js'
@@ -272,37 +273,63 @@ function GraphicPattern({ object }) {
   return <span className="graph-element__shape" aria-hidden="true" style={{ backgroundImage: background, backgroundSize: variant === 'checker' ? '28px 28px' : variant === 'dots' ? '9px 9px' : '115px 91px' }} />
 }
 
-function GraphicCatalog({ object, data, interactive, onDishOpen }) {
+function GraphicCatalog({ object, data, interactive, onDishOpen, editable, selectedPart, textEditor }) {
   const props = object.props || {}
   const style = canvasTextStyle(object.style || {})
+  const basicStyle = { ...style, '--menu-sold-out-font': style.fontFamily, '--menu-sold-out-ink': style.color }
   const columns = { gridTemplateColumns: `repeat(${Math.min(4, Math.max(1, Number(props.columns) || 1))}, minmax(0, 1fr))` }
   const layout = graphicCatalogueLayout(object)
+
+  function text(kind, id, content) {
+    return textEditor?.key === graphicCataloguePart(kind, id) ? textEditor.content : content
+  }
+
+  function part(kind, id, label) {
+    const key = graphicCataloguePart(kind, id)
+    const { x, y } = cataloguePartOffset(object, key)
+    if (!editable && !x && !y) return undefined
+    return {
+      'data-graphic-catalog-position': true,
+      'data-graphic-catalog-part': editable ? key : undefined,
+      'data-graphic-catalog-part-label': editable ? label : undefined,
+      'data-graphic-catalog-selected': editable && key === selectedPart || undefined,
+      style: { '--catalog-part-x': `${x}px`, '--catalog-part-y': `${y}px` },
+    }
+  }
 
   function rows(products) {
     return products.map(dish => {
       const pricing = getProductPricing(dish, data.dishes)
       const photo = safeGraphicImage(getProductPhoto(dish, pricing))
       const price = props.showPrices !== false ? formatProductPrice(dish, data.dishes) : ''
+      const name = cataloguePartText(object, graphicCataloguePart('name', dish.id), dish.name)
+      const description = cataloguePartText(object, graphicCataloguePart('description', dish.id), dish.description)
       const from = layout && price.startsWith('Desde ')
       return <div className="graph-catalog-row" key={dish.id} data-menu-dish={interactive ? dish.id : undefined}
+        {...part('row', dish.id, dish.name)}
         data-menu-reveal={interactive ? 'dish' : undefined} data-analytics-category={interactive ? dish.categoryId : undefined}>
-        {props.showPhotos !== false && photo && <img src={photo} alt="" loading="lazy" />}
+        {props.showPhotos !== false && photo && <img src={photo} alt="" loading="lazy" draggable={editable ? false : undefined}
+          {...part('photo', dish.id, `Foto de ${dish.name}`)} />}
         <div className="graph-catalog-row__copy">
-          {interactive ? <DishAction dish={{ ...dish, photo }} photos={props.showPhotos !== false} open={onDishOpen}>{dish.name}</DishAction> : <strong>{dish.name}</strong>}
-          {props.showDescriptions !== false && dish.description && <p>{dish.description}</p>}
+          {interactive ? <DishAction {...part('name', dish.id, `Nombre de ${dish.name}`)} dish={{ ...dish, photo }}
+            photos={props.showPhotos !== false} soldOut={!pricing.available} open={onDishOpen}>{name}</DishAction>
+            : <strong {...part('name', dish.id, `Nombre de ${dish.name}`)}>{text('name', dish.id, name)}</strong>}
+          {props.showDescriptions !== false && description && <p {...part('description', dish.id, `Descripción de ${dish.name}`)}>
+            {text('description', dish.id, description)}
+          </p>}
         </div>
-        {(price || !pricing.available) && <span className="graph-catalog-row__price">
-          {from ? <><small>Desde</small><span>{price.slice(6)}</span></> : price}
+        {price && <span className="graph-catalog-row__price" {...part('price', dish.id, `Precio de ${dish.name}`)}>
+          {text('price', dish.id, from ? <><small>Desde</small><span>{price.slice(6)}</span></> : price)}
           {layout && price && pricing.active !== false && pricing.originalPrice > pricing.price && <del>{formatPrice(pricing.originalPrice)}</del>}
-          {!pricing.available && <small>Agotado</small>}
         </span>}
+        {!pricing.available && <SoldOutStamp inkProps={part('sold-out', dish.id, `Sello de agotado de ${dish.name}`)} />}
       </div>
     })
   }
 
   if (props.categoryId) {
     const products = data.dishes.filter(({ categoryId }) => categoryId === props.categoryId)
-    return <div className="graph-element__catalog" style={{ ...style, ...columns }}>
+    return <div className="graph-element__catalog" style={{ ...basicStyle, ...columns }}>
       {products.length ? rows(products) : <span>La carta aún no tiene platos.</span>}
     </div>
   }
@@ -317,8 +344,10 @@ function GraphicCatalog({ object, data, interactive, onDishOpen }) {
   }
 
   function section([id, { name, products }]) {
-    return <section aria-label={name} data-menu-category={id || undefined} key={id ? `category-${id}` : 'unassigned'}>
-      <h2 className="graph-catalog-category" data-menu-reveal={interactive ? 'category' : undefined}>{name}</h2>
+    const heading = cataloguePartText(object, graphicCataloguePart('heading', id), name)
+    return <section aria-label={heading} data-menu-category={id || undefined} key={id ? `category-${id}` : 'unassigned'} {...part('section', id, name)}>
+      <h2 className="graph-catalog-category" data-menu-reveal={interactive ? 'category' : undefined}
+        {...part('heading', id, `Título de ${name}`)}>{text('heading', id, heading)}</h2>
       <div className="graph-catalog-grid" style={columns}>{rows(products)}</div>
     </section>
   }
@@ -337,24 +366,29 @@ function GraphicCatalog({ object, data, interactive, onDishOpen }) {
         {split ? <><div>{populated.filter(entry => !sides.includes(entry)).map(section)}</div><div>{sides.map(section)}</div></> : populated.map(section)}
         {!populated.length && <p>La carta aún no tiene platos.</p>}
       </div>
-      {!!populated.length && <p className="graph-catalog-currency">Precios en pesos colombianos (COP)</p>}
+      {!!populated.length && <p className="graph-catalog-currency" {...part('currency', '', 'Nota sobre la moneda')}>
+        {text('currency', '', cataloguePartText(object, 'currency:'))}
+      </p>}
     </div>
   }
 
-  return <div className="graph-element__catalog" style={style}>
+  return <div className="graph-element__catalog" style={basicStyle}>
     {populated.map(section)}
     {!data.dishes.length && <span>La carta aún no tiene platos.</span>}
   </div>
 }
 
-export function CanvasElement({ object, data, editing = false, thumbnail = false, onDishOpen, pdfInk }) {
-  const { props = {}, style = {}, type } = object
+export function CanvasElement({ object, data, editing = false, thumbnail = false, onDishOpen, pdfInk, editableCatalogue, selectedCataloguePart, catalogueTextEditor, showStockStamps }) {
+  const { props = {}, style = {}, type, binding } = object
   const boundValue = graphicBinding(object, data)
   const interactive = !editing && !thumbnail && Boolean(onDishOpen)
   if (boundValue === null && !editing) return null
+  if (showStockStamps && type === 'text' && binding?.kind === 'dish' && binding.field === 'available'
+    && !binding.variantId && !props.url && boundValue === 'Agotado') return null
 
   let content
-  if (type === 'text') content = <GraphicText object={editing || thumbnail ? { ...object, props: { ...props, url: null } } : object} value={object.binding ? boundValue : props.text} pdfInk={pdfInk} />
+  if (type === 'text') content = <GraphicText object={editing || thumbnail ? { ...object, props: { ...props, url: null } } : object}
+    value={binding ? boundValue : props.text} pdfInk={pdfInk} />
   if (type === 'image') content = <GraphicImage object={object} value={boundValue ?? props.src} editing={editing} />
   if (type === 'video') content = <GraphicVideo object={object} data={data} value={boundValue ?? props.url} editing={editing} thumbnail={thumbnail} />
   if (type === 'shape') content = <GraphicShape object={object} />
@@ -371,7 +405,8 @@ export function CanvasElement({ object, data, editing = false, thumbnail = false
   }
   if (type === 'ornament') content = <Ornament object={object} />
   if (type === 'pattern') content = <GraphicPattern object={object} />
-  if (type === 'catalog') content = <GraphicCatalog object={object} data={data} interactive={interactive} onDishOpen={onDishOpen} />
+  if (type === 'catalog') content = <GraphicCatalog object={object} data={data} interactive={interactive} onDishOpen={onDishOpen}
+    editable={editing && editableCatalogue && !object.locked} selectedPart={selectedCataloguePart} textEditor={catalogueTextEditor} />
 
   return (
     <div className={`graph-element graph-element--${type}`} style={{ opacity: Math.max(0, Math.min(1, style.opacity ?? 1)) }}>

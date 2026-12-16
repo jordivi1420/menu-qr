@@ -280,13 +280,6 @@
   font-weight: 650;
 }
 
-.classic-status {
-  padding: 2px 6px;
-  border: 1px solid var(--classic-line);
-  color: var(--theme-primary);
-  white-space: nowrap;
-}
-
 .classic-video {
   display: inline-flex;
   align-items: center;

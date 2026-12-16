@@ -31,16 +31,6 @@
   white-space: nowrap;
 }
 
-.menu-sold-out {
-  padding: 3px 8px;
-  border-radius: 999px;
-  color: #654436;
-  background: #eddfd2;
-  font-size: .72rem;
-  font-weight: 750;
-  white-space: nowrap;
-}
-
 .menu-product-offer {
   display: inline-block;
   width: fit-content;

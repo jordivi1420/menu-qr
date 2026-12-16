@@ -49,3 +49,199 @@
 .saas-account__identity { padding: 10px 12px; border: 1px solid var(--saas-line); border-radius: 6px; }
 .saas-account__identity summary { cursor: pointer; font-weight: 650; }
 .saas-account__identity code { display: block; margin-top: 7px; overflow-wrap: anywhere; user-select: all; }
+
+.saas-account--sign-in {
+  --saas-ink: #182b22;
+  --saas-muted: #4f6257;
+  --saas-accent: #14583e;
+  --saas-line: #cbd7ce;
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+  align-content: stretch;
+  justify-items: stretch;
+  gap: 0;
+  padding: 0;
+  background: #fcfbf7;
+}
+
+.saas-sign-in__main {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-width: 0;
+  padding: clamp(28px, 4.3vw, 64px);
+}
+
+.saas-account--sign-in .saas-account__logo {
+  justify-self: start;
+  width: fit-content;
+}
+
+.saas-sign-in__body {
+  width: min(100%, 420px);
+  margin: auto;
+  padding-block: 42px 72px;
+}
+
+.saas-account--sign-in .saas-account__card {
+  width: 100%;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.saas-account--sign-in h1 {
+  color: var(--saas-ink);
+  font-size: clamp(2.3rem, 4.25vw, 3.25rem);
+  line-height: 1.04;
+  letter-spacing: -.053em;
+}
+
+.saas-account--sign-in h1:focus-visible { outline: none; }
+
+.saas-sign-in__description {
+  max-width: 36ch;
+  font-size: 1rem;
+  text-wrap: pretty;
+}
+
+.saas-sign-in__form {
+  gap: 7px;
+  margin-top: 18px;
+}
+
+.saas-sign-in__form label { color: var(--saas-ink); }
+
+.saas-sign-in__password-label { margin-top: 12px; }
+
+.saas-sign-in__recover {
+  justify-self: end;
+  min-height: 36px;
+  font-size: .825rem;
+  text-decoration: none;
+}
+
+.saas-sign-in__field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.saas-sign-in__field > svg {
+  position: absolute;
+  inset-inline-start: 14px;
+  color: #547263;
+  pointer-events: none;
+}
+
+.saas-sign-in__field input {
+  min-height: 54px;
+  padding: 12px 14px 12px 44px;
+  border-radius: 9px;
+  color: var(--saas-ink);
+  font-size: 1rem;
+}
+
+.saas-sign-in__field input::placeholder { color: #65786a; }
+.saas-sign-in__field input:hover { border-color: #829e8e; }
+.saas-sign-in__field input:focus { border-color: var(--saas-accent); }
+.saas-sign-in__field--password input { padding-inline-end: 54px; }
+
+.saas-sign-in__visibility {
+  position: absolute;
+  inset-inline-end: 5px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  border-radius: 6px;
+  color: #506b5c;
+  cursor: pointer;
+}
+
+.saas-sign-in__visibility:hover { color: var(--saas-accent); background: #edf3ee; }
+.saas-sign-in__hint { color: var(--saas-muted); font-size: .82rem; }
+.saas-sign-in__form .saas-feedback { margin-top: 7px; }
+
+.saas-sign-in__submit {
+  position: relative;
+  margin-top: 13px;
+  min-height: 54px;
+  padding-inline: 45px;
+  border-radius: 9px;
+  background: var(--saas-accent);
+}
+
+.saas-sign-in__submit:hover { background: #0a4730; }
+.saas-sign-in__submit > svg { position: absolute; inset-inline-end: 16px; }
+.saas-sign-in__spinner { animation: saas-sign-in-spin 1s linear infinite; }
+@keyframes saas-sign-in-spin { to { transform: rotate(1turn); } }
+
+.saas-account--sign-in .saas-account__footer {
+  margin-top: 24px;
+  padding-top: 9px;
+  border-top: 1px solid #dce4db;
+}
+
+.saas-sign-in__register {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 9px;
+  color: var(--saas-muted);
+  font-size: .88rem;
+}
+
+.saas-account--sign-in .saas-link { color: var(--saas-accent); }
+.saas-account--sign-in .saas-link:hover { text-decoration: underline; }
+.saas-account--sign-in .saas-link:disabled { opacity: .65; cursor: wait; }
+
+.saas-sign-in__art {
+  display: none;
+  min-width: 0;
+  margin: 12px 12px 12px 0;
+  padding: clamp(28px, 4vw, 64px);
+  border-radius: 18px;
+  isolation: isolate;
+  background-color: #1d382b;
+}
+
+.saas-sign-in__art-caption { color: #fffdf4; }
+
+.saas-sign-in__art-caption > svg {
+  width: 32px;
+  height: 32px;
+  margin-bottom: 14px;
+  color: #e6f2d2;
+  stroke-width: 1.7;
+}
+
+.saas-sign-in__art-caption > p {
+  max-width: 13ch;
+  font-family: 'Fraunces Variable', Georgia, serif;
+  font-size: clamp(2.1rem, 3.5vw, 3.9rem);
+  font-weight: 560;
+  line-height: 1.01;
+  letter-spacing: -.042em;
+  text-wrap: balance;
+}
+
+@media (min-width: 861px) {
+  .saas-sign-in__art {
+    display: flex;
+    align-items: end;
+    background-image: linear-gradient(180deg, transparent 44%, #10231835 63%, #0e2118e8 100%), url('/images/cartaviva-access.webp');
+    background-position: center, center 47%;
+    background-size: cover;
+  }
+}
+
+@media (max-width: 860px) {
+  .saas-account--sign-in { grid-template-columns: minmax(0, 1fr); }
+  .saas-sign-in__main { padding-inline: clamp(22px, 6vw, 48px); }
+  .saas-sign-in__body { padding-block: 38px 36px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .saas-sign-in__spinner { animation: none; }
+}

@@ -453,7 +453,7 @@
 .bm-menu[data-price-style='pill'] .bm-price { padding: 2px 7px; border-radius: 999px; color: var(--bm-on-brand); background: var(--bm-brand); }
 .bm-menu[data-price-style='tag'] .bm-price { padding: 1px 6px; border: 1px solid var(--bm-line); border-radius: 4px; background: var(--bm-mist); }
 
-.bm-unavailable, .bm-card__video {
+.bm-card__video {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -462,8 +462,6 @@
   font-weight: 680;
   white-space: nowrap;
 }
-
-.bm-unavailable { border-radius: 4px; padding: 2px 5px; background: var(--bm-mist); }
 
 .bm-catalog--columns { grid-template-columns: repeat(var(--bm-active-columns, 2), minmax(0, 1fr)); }
 .bm-catalog--columns .bm-catalog__items { grid-template-columns: minmax(0, 1fr); }

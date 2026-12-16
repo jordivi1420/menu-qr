@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useCategoryAnalytics } from '../analytics/PublicMenuAnalytics.jsx'
 import { ArrowDown } from 'lucide-react'
-import { DishAction } from '../MenuInteraction.jsx'
+import { DishAction, SoldOutStamp } from '../MenuInteraction.jsx'
 import { getProductListing, ProductOfferLabel } from './DishOptions.jsx'
 import { DishPhoto, MenuLogo } from './MenuParts.jsx'
 import './fast-food.css'
@@ -72,15 +72,15 @@ export default function FastFood({ data, date, settings, coverImage, onDishOpen,
                       )}
                       <div className="fast-menu__item-copy">
                         <h3>
-                          <DishAction dish={item.actionDish} photos={settings.showPhotos} open={onDishOpen}>{dish.name}</DishAction>
+                          <DishAction dish={item.actionDish} photos={settings.showPhotos} soldOut={!item.available} open={onDishOpen}>{dish.name}</DishAction>
                         </h3>
                         {settings.showDescriptions && dish.description && <p>{dish.description}</p>}
                         <div className="fast-menu__item-end">
                           <span className="fast-menu__price">{item.priceText}</span>
-                          {!item.available && <span className="fast-menu__sold">Agotado</span>}
                           <ProductOfferLabel label={item.offer} />
                         </div>
                       </div>
+                      {!item.available && <SoldOutStamp />}
                     </article>
                   ))}
                 </div>

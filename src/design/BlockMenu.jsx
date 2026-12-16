@@ -8,7 +8,7 @@ import { videoSource } from '../menu-data.js'
 import { getProductPricing } from '../product-model.js'
 import { getProductListing, ProductOfferLabel } from '../templates/DishOptions.jsx'
 import { DishPhoto, MenuLogo } from '../templates/MenuParts.jsx'
-import { DishAction } from '../MenuInteraction.jsx'
+import { DishAction, SoldOutStamp } from '../MenuInteraction.jsx'
 import { BLOCKS, BLOCK_VARIANTS, publicImage, publicLink } from './block-registry.js'
 import './block-menu.css'
 
@@ -211,16 +211,16 @@ function ProductCard({ dish, products, date, appearance, onDishOpen, className =
       {photo && <DishPhoto className="bm-card__photo" src={photo} />}
       <div className="bm-card__copy">
         <h3>
-          <DishAction dish={item.actionDish} photos={appearance.showPhotos !== false} open={onDishOpen} className="bm-card__open">{title}</DishAction>
+          <DishAction dish={item.actionDish} photos={appearance.showPhotos !== false} soldOut={!item.available} open={onDishOpen} className="bm-card__open">{title}</DishAction>
         </h3>
         {appearance.showDescriptions !== false && dish.description && <p>{dish.description}</p>}
       </div>
       <div className="bm-card__aside">
         <span className="bm-price">{item.priceText}</span>
-        {!item.available && <span className="bm-unavailable">Agotado</span>}
         <ProductOfferLabel label={item.offer} />
         {item.video && <span className="bm-card__video"><Play size={12} aria-hidden="true" /> Video</span>}
       </div>
+      {!item.available && <SoldOutStamp />}
     </article>
   )
 }

@@ -14,7 +14,7 @@ function centerIn(element) {
 }
 
 export default function useCanvasViewport({
-  workspace, board, pageWidth, pageHeight, pageKey, zoom, fitMode, onZoomChange, onScaleChange, recenterKey,
+  workspace, board, pageWidth, pageHeight, designHeight = pageHeight, pageKey, zoom, fitMode, onZoomChange, onScaleChange, recenterKey,
 }) {
   const [viewport, setViewport] = useState(null)
   const { width: viewportWidth, height: viewportHeight } = viewport || { width: 760, height: 680 }
@@ -26,7 +26,7 @@ export default function useCanvasViewport({
   const deskInsetX = Math.max(gutter, viewportWidth * 2)
   const deskInsetY = Math.max(gutter, viewportHeight * 2)
   const fitWidth = Math.max(1, viewportWidth - gutter * 2) / pageWidth
-  const fitHeight = Math.max(1, viewportHeight - 82) / pageHeight
+  const fitHeight = Math.max(1, viewportHeight - 82) / (fitMode === 'design' ? designHeight : pageHeight)
   const fit = Math.min(1, fitWidth, fitMode === 'width' ? 1 : fitHeight)
   const resolvedZoom = !onZoomChange && localZoom?.source === zoom ? localZoom.value : zoom
   const scale = clampScale(Number.isFinite(resolvedZoom) ? resolvedZoom : fit)

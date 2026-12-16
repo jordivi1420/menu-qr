@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useCategoryAnalytics } from '../analytics/PublicMenuAnalytics.jsx'
 import { ArrowDown, Play } from 'lucide-react'
-import { DishAction } from '../MenuInteraction.jsx'
+import { DishAction, SoldOutStamp } from '../MenuInteraction.jsx'
 import { getProductListing, ProductOfferLabel } from './DishOptions.jsx'
 import { DishPhoto, MenuLogo } from './MenuParts.jsx'
 import './Luxury.css'
@@ -16,19 +16,19 @@ function LuxuryDish({ dish, products, date, settings, onDishOpen }) {
       <div className="luxury-dish__body">
         <div className="luxury-dish__title">
           <h3>
-            <DishAction dish={item.actionDish} photos={settings.showPhotos} open={onDishOpen}>{dish.name}</DishAction>
+            <DishAction dish={item.actionDish} photos={settings.showPhotos} soldOut={!item.available} open={onDishOpen}>{dish.name}</DishAction>
           </h3>
           <span className="luxury-dish__price">{item.priceText}</span>
         </div>
         {settings.showDescriptions && dish.description && <p>{dish.description}</p>}
-        {(!item.available || item.video || item.offer) && (
+        {(item.video || item.offer) && (
           <div className="luxury-dish__status">
-            {!item.available && <span className="luxury-unavailable">Agotado</span>}
             <ProductOfferLabel label={item.offer} />
             {item.video && <span className="luxury-video"><Play size={13} aria-hidden="true" /> Video</span>}
           </div>
         )}
       </div>
+      {!item.available && <SoldOutStamp />}
     </article>
   )
 }

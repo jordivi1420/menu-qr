@@ -1,6 +1,6 @@
 import { Film } from 'lucide-react'
 import { useCategoryAnalytics } from '../analytics/PublicMenuAnalytics.jsx'
-import { DishAction } from '../MenuInteraction.jsx'
+import { DishAction, SoldOutStamp } from '../MenuInteraction.jsx'
 import { getProductListing, ProductOfferLabel } from './DishOptions.jsx'
 import { DishPhoto, MenuLogo } from './MenuParts.jsx'
 import './ClassicPremium.css'
@@ -14,18 +14,18 @@ function ClassicDish({ dish, products, date, settings, onDishOpen }) {
       )}
       <div className="classic-dish__body">
         <h3>
-          <DishAction dish={item.actionDish} photos={settings.showPhotos} open={onDishOpen}>{dish.name}</DishAction>
+          <DishAction dish={item.actionDish} photos={settings.showPhotos} soldOut={!item.available} open={onDishOpen}>{dish.name}</DishAction>
         </h3>
         {settings.showDescriptions && dish.description && <p>{dish.description}</p>}
-        {(!item.available || item.video || item.offer) && (
+        {(item.video || item.offer) && (
           <div className="classic-dish__status">
-            {!item.available && <span className="classic-status">Agotado</span>}
             <ProductOfferLabel label={item.offer} />
             {item.video && <span className="classic-video"><Film size={13} aria-hidden="true" /> Video</span>}
           </div>
         )}
       </div>
       <span className="classic-price">{item.priceText}</span>
+      {!item.available && <SoldOutStamp />}
     </li>
   )
 }

@@ -213,12 +213,6 @@
   white-space: nowrap;
 }
 
-.minimalist__sold {
-  color: #874124;
-  font-size: calc(0.75rem * var(--theme-scale));
-  font-weight: 670;
-}
-
 .minimalist__footer {
   padding-block: 20px 30px;
   border-top: 1px solid var(--minimal-line);

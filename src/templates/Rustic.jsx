@@ -1,6 +1,6 @@
 import { ArrowDown } from 'lucide-react'
 import { useCategoryAnalytics } from '../analytics/PublicMenuAnalytics.jsx'
-import { DishAction } from '../MenuInteraction.jsx'
+import { DishAction, SoldOutStamp } from '../MenuInteraction.jsx'
 import { getProductListing, ProductOfferLabel } from './DishOptions.jsx'
 import { DishPhoto, MenuLogo } from './MenuParts.jsx'
 import './rustic.css'
@@ -55,17 +55,17 @@ export default function Rustic({ data, date, settings, coverImage, onDishOpen, d
                         <div className="rustic-menu__copy">
                           <div className="rustic-menu__dish-heading">
                             <h3>
-                              <DishAction dish={item.actionDish} photos={settings.showPhotos} open={onDishOpen}>{dish.name}</DishAction>
+                              <DishAction dish={item.actionDish} photos={settings.showPhotos} soldOut={!item.available} open={onDishOpen}>{dish.name}</DishAction>
                             </h3>
                             <span className="rustic-menu__price">{item.priceText}</span>
                           </div>
                           {settings.showDescriptions && dish.description && <p>{dish.description}</p>}
-                          {!item.available && <span className="rustic-menu__sold">Agotado</span>}
                           <ProductOfferLabel label={item.offer} />
                         </div>
                         {settings.showPhotos && item.lead && (
                           <DishPhoto src={item.lead} alt="" className="rustic-menu__photo" fallback={false} />
                         )}
+                        {!item.available && <SoldOutStamp />}
                       </article>
                     ))}
                   </div>

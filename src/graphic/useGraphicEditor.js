@@ -2,11 +2,13 @@ import { notifyToast } from '../ui/toast-store.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { notifyAdmin } from '../admin/admin-activity.js'
 import { newId } from '../menu-data.js'
+import { resolvePageMotion } from '../menu-motion.js'
 import {
   blankGraphicPage, createGraphicTemplate, currentGraphic, duplicateGraphicPage,
   getCustomGraphics, makeGraphicObject, makeGraphicVariant, resolveGraphicPage, syncGraphicCatalogue,
 } from './graphic-model.js'
 import { applyGraphicTextCatalog, planGraphicTextEdit } from './graphic-text.js'
+import { catalogueTextElement, placeCataloguePart, writeCataloguePartText } from './graphic-catalogue-parts.js'
 import { graphicSnapshot, storePublishedGraphic } from './graphic-publication.js'
 import { useTenant } from '../saas/TenantContext.js'
 import { samePublicDesign } from '../saas/publication-design.js'
@@ -47,7 +49,7 @@ export default function useGraphicEditor({ data, updateData, templateId }) {
   const initialTemplate = useRef(templateId)
   const lastWriteError = useRef('')
   const basePage = document.pages.find(({ id }) => id === pageId) || document.pages[0]
-  const page = resolveGraphicPage(basePage, device, document.mode)
+  const page = useMemo(() => resolveGraphicPage(basePage, device, document.mode), [basePage, device, document.mode])
   const published = useMemo(() => currentGraphic(data, { draft: false }), [data.design, data.restaurant, data.categories, data.dishes])
   const dirty = useMemo(() => !samePublicDesign({ graphicDocument: document }, { graphicDocument: published }), [document, published])
   const canPublish = tenant ? tenant.canPublish && (dirty || tenant.needsPublication) : dirty
@@ -118,7 +120,7 @@ export default function useGraphicEditor({ data, updateData, templateId }) {
       if (item.id !== basePage.id) return item
       const writingVariant = !baseOnly && device !== 'desktop' && (own(item.variants || {}, device) || previous.mode === 'adaptive')
       if (!writingVariant) return action(item)
-      const { variants, id, name, detailStartByDevice, ...adapted } = resolveGraphicPage(item, device, previous.mode)
+      const { variants, id, name, detailStartByDevice, motion, ...adapted } = resolveGraphicPage(item, device, previous.mode)
       return { ...item, variants: { ...item.variants, [device]: action(adapted) } }
     })
     return commit({ ...previous, pages }, label, pageId, undefined, catalogChange)
@@ -153,8 +155,34 @@ export default function useGraphicEditor({ data, updateData, templateId }) {
     return updatePage((item) => ({ ...item, ...pagePatch }), 'Editar página')
   }
 
+  function setPageMotion(change, { all = false } = {}) {
+    const previous = current.current
+    const currentPage = previous.pages.find(({ id }) => id === basePage.id)
+    const activeMotion = resolvePageMotion(currentPage, previous)
+    const { preset, speed, intensity, profile, durationMs, stagger, direction } = resolvePageMotion({
+      motion: { ...activeMotion, ...change },
+    }, previous)
+    const motion = {
+      preset, speed, intensity, profile,
+      ...(durationMs !== undefined && { durationMs }),
+      ...(stagger !== undefined && { stagger, direction }),
+    }
+    const pages = previous.pages.map(item => {
+      if (!all && item.id !== basePage.id) return item
+      if (change !== null) return { ...item, motion }
+      const { motion: removed, ...page } = item
+      return page
+    })
+    return commit({ ...previous, pages }, all ? 'Cambiar animación de todas las páginas' : 'Cambiar animación de página')
+  }
+
   function patchObject(id, patch) {
     return editObjects((objects) => objects.map((object) => object.id === id ? patchElement(object, patch) : object), 'Editar objeto')
+  }
+
+  function setCataloguePartOffset(id, key, position) {
+    return editObjects(objects => objects.map(object => object.id === id ? placeCataloguePart(object, key, position) : object),
+      'Mover componente del catálogo')
   }
 
   function patchCoverBoundary(detailStart) {
@@ -174,6 +202,25 @@ export default function useGraphicEditor({ data, updateData, templateId }) {
     updatePage((item) => ({
       ...item,
       objects: item.objects.map((entry) => entry.id === id ? patchElement(entry, plan.patch) : entry),
+    }), label, { catalogChange: plan.catalogChange })
+    return lastWriteError.current ? { ok: false, error: lastWriteError.current } : { ok: true }
+  }
+
+  function editCatalogueText(objectId, key, change) {
+    const object = page.objects.find(item => item.id === objectId)
+    const textElement = catalogueTextElement(object, key)
+    if (change.mode !== 'restore' && !change.text.trim()) return { ok: false, error: 'Escribe un valor para este componente.' }
+    const plan = planGraphicTextEdit(textElement, data, change)
+    if (!plan.ok) return plan
+    if (!plan.patch.props && !plan.catalogChange) return { ok: true }
+    lastWriteError.current = ''
+    const label = plan.catalogChange ? 'Actualizar dato vinculado' : 'Editar texto del catálogo'
+    const patch = plan.patch.props
+    updatePage(item => ({
+      ...item,
+      objects: patch ? item.objects.map(entry => entry.id === objectId && !entry.locked
+        ? writeCataloguePartText(entry, key, textElement.binding ? patch.textOverride : patch.text)
+        : entry) : item.objects,
     }), label, { catalogChange: plan.catalogChange })
     return lastWriteError.current ? { ok: false, error: lastWriteError.current } : { ok: true }
   }
@@ -406,8 +453,8 @@ export default function useGraphicEditor({ data, updateData, templateId }) {
 
   return {
     document, page, pageId: basePage.id, device, selectedIds,
-    setPageId: changePage, setDevice: changeDevice, select, patchPage, patchDocument, patchObject, patchSelected, patchCoverBoundary,
-    editText, lockSelected, transform, addObject,
+    setPageId: changePage, setDevice: changeDevice, select, patchPage, patchDocument, patchObject, patchSelected, patchCoverBoundary, setPageMotion,
+    editText, editCatalogueText, lockSelected, transform, addObject, setCataloguePartOffset,
     hasVariant: Boolean(basePage.variants?.[device]),
     duplicate: () => insertCopies(activeObjects(), 'Duplicar objetos'),
     remove: () => editObjects((items) => items.filter((item) => item.locked || !selectedIds.includes(item.id)), 'Eliminar objetos'),

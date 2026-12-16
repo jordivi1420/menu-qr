@@ -6,7 +6,7 @@
   display: block;
   font-variant-numeric: tabular-nums;
 }
-.graph-artboard [data-graphic-catalog-flow] { height: auto; overflow: visible; }
+:is(.graph-artboard, .gc-artwork) [data-graphic-catalog-flow] { height: auto; overflow: visible; }
 .graph-catalog-sections { display: grid; gap: 22px; text-align: left; }
 .graph-catalog-sections > section { min-width: 0; }
 .graph-catalog-sections .graph-catalog-category {

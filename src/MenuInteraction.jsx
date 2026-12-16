@@ -5,9 +5,9 @@ import './menu-interaction.css'
 
 export const InlineMenuDetails = createContext(false)
 
-export function dishMediaDescription(dish, photos = true) {
-  const media = [photos && dish.photo && 'Fotografía', productVideoSource(dish) && 'Video'].filter(Boolean)
-  return media.join(' · ') || undefined
+export function dishMediaDescription(dish, photos = true, soldOut = false) {
+  const details = [soldOut && 'Agotado', photos && dish.photo && 'Fotografía', productVideoSource(dish) && 'Video'].filter(Boolean)
+  return details.join(' · ') || undefined
 }
 
 export function DishIndicators({ dish }) {
@@ -18,9 +18,15 @@ export function DishIndicators({ dish }) {
   </span>
 }
 
-export function DishAction({ dish, photos, children, open, className }) {
+export function SoldOutStamp({ style, inkProps }) {
+  return <span className="menu-sold-out-stamp" style={style} data-menu-sold-out="" aria-hidden="true">
+    <span className="menu-sold-out-stamp__ink" {...inkProps}><span className="menu-sold-out-stamp__label">Agotado</span></span>
+  </span>
+}
+
+export function DishAction({ dish, photos, soldOut, children, open, className, ...presentation }) {
   const inline = useContext(InlineMenuDetails)
-  return <button type="button" className={className} data-menu-dish-action aria-haspopup={inline ? undefined : 'dialog'} aria-description={dishMediaDescription(dish, photos)} onClick={(event) => {
+  return <button {...presentation} type="button" className={className} data-menu-dish-action aria-haspopup={inline ? undefined : 'dialog'} aria-description={dishMediaDescription(dish, photos, soldOut)} onClick={(event) => {
     event.currentTarget.focus({ preventScroll: true })
     open(dish.id)
   }}>
@@ -42,6 +48,16 @@ export function MenuInteractionHint() {
   </p>
 }
 
+function soldOutDelay(target, page) {
+  if (!page) return 120
+  const layer = target.closest('[data-menu-reveal]')
+  const entrances = [page, layer].flatMap(element => element?.getAnimations?.() || [])
+  return entrances.reduce((delay, { effect, currentTime }) => {
+    const end = effect?.getComputedTiming().endTime
+    return Number.isFinite(end) && Number.isFinite(currentTime) ? Math.max(delay, Math.ceil(end - currentTime)) : delay
+  }, 80)
+}
+
 export function useMenuEntrance(host, motion, layoutKey, enabled = true) {
   const coached = useRef(false)
   const revealed = useRef(new WeakSet())
@@ -59,9 +75,14 @@ export function useMenuEntrance(host, motion, layoutKey, enabled = true) {
 
     function scan() {
       if (!observer) return
-      const selector = '[data-menu-reveal], [data-menu-dish]'
+      for (const node of playing) if (!root.contains(node)) playing.delete(node)
+      const selector = '[data-menu-reveal], [data-menu-dish], [data-menu-sold-out]'
       root.querySelectorAll(selector).forEach((node) => {
-        if (!revealed.current.has(node)) observer.observe(node)
+        if (revealed.current.has(node)) return
+        const pagePreset = node.closest('[data-graphic-page-motion]')?.dataset.graphicPageMotion
+        const soldOut = node.hasAttribute('data-menu-sold-out')
+        if (pagePreset === 'none' || (!soldOut && pagePreset && (coached.current || !node.hasAttribute('data-menu-dish')))) return
+        observer.observe(node)
       })
     }
 
@@ -111,11 +132,17 @@ export function useMenuEntrance(host, motion, layoutKey, enabled = true) {
           observer?.unobserve(target)
           revealed.current.add(target)
           const role = target.dataset.menuReveal
-          if (role) {
+          const page = target.closest('[data-graphic-page-motion]')
+          const pagePreset = page?.dataset.graphicPageMotion
+          if (target.hasAttribute('data-menu-sold-out')) {
+            if (pagePreset !== 'none') reveal(target, 'sold-out', soldOutDelay(target, page))
+            continue
+          }
+          if (role && !pagePreset) {
             const delay = role === 'cover' ? 75 : role === 'category' ? Math.min(135, 45 * categoryIndex++) : 0
             reveal(target, role, delay)
           }
-          if (!coached.current && target.hasAttribute('data-menu-dish')) {
+          if (!coached.current && pagePreset !== 'none' && target.hasAttribute('data-menu-dish')) {
             coached.current = true
             tip = target
             tip.dataset.menuCoach = ''
@@ -129,7 +156,7 @@ export function useMenuEntrance(host, motion, layoutKey, enabled = true) {
     }
 
     function finish(event) {
-      const node = event.target
+      const node = event.animationName === 'menu-sold-out-stamp' ? event.target.closest('[data-menu-sold-out]') : event.target
       if (!playing.delete(node)) return
       delete node.dataset.menuMotionPlay
       node.style.removeProperty('--menu-reveal-delay')
@@ -137,10 +164,12 @@ export function useMenuEntrance(host, motion, layoutKey, enabled = true) {
 
     start()
     root.addEventListener('animationend', finish)
+    root.addEventListener('animationcancel', finish)
     preference.addEventListener('change', start)
     return () => {
       preference.removeEventListener('change', start)
       root.removeEventListener('animationend', finish)
+      root.removeEventListener('animationcancel', finish)
       stop()
     }
   }, [host, enabled, layoutKey, motion.intensity, motion.preset])

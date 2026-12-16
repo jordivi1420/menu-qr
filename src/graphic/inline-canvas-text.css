@@ -23,6 +23,16 @@
   font-style: italic;
 }
 
+.gi-inline-text--catalogue {
+  position: relative;
+  inset: auto;
+  display: inline;
+  width: auto;
+  pointer-events: auto;
+}
+
+.gi-inline-text--catalogue[aria-multiline='false'] { white-space: nowrap; }
+
 .gi-inline-scope {
   position: fixed;
   z-index: 300;

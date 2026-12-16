@@ -107,6 +107,32 @@
   pointer-events: none;
 }
 
+.gc-layer-content [data-graphic-catalog-part] {
+  pointer-events: auto;
+  cursor: inherit;
+}
+
+.gc-layer-content .menu-sold-out-stamp__ink:not([data-graphic-catalog-selected]) {
+  pointer-events: none;
+}
+
+.gc-layer-content [data-graphic-catalog-part] > .menu-sold-out-stamp__label {
+  display: inline-block;
+  pointer-events: auto;
+}
+
+.gc-layer-content [data-graphic-catalog-selected] {
+  outline: calc(var(--gc-unit) * 1.5) solid var(--gc-accent);
+  outline-offset: calc(var(--gc-unit) * 2);
+}
+
+.gc-layer-content [data-graphic-catalog-selected]:has(> .gi-inline-text--catalogue) {
+  z-index: 2;
+  outline: none;
+}
+
+.gc-layer-content .graph-catalog-row:has(.gi-inline-text--catalogue) > [data-menu-sold-out] { opacity: .18; }
+
 .gc-layer--ornament { pointer-events: none; }
 .gc-layer--ornament .gc-layer-content svg :is(path, line, rect, circle, ellipse, polyline, polygon) { pointer-events: visiblePainted; }
 

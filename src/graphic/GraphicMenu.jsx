@@ -4,24 +4,27 @@ import { useVisibleCategories } from '../analytics/PublicMenuAnalytics.jsx'
 import { formatPrice, formatProductPrice } from '../menu-data.js'
 import { getProductPhoto, getProductPricing } from '../product-model.js'
 import { usePublicCatalog } from '../usePublicCatalog.js'
-import { DishAction, InlineMenuDetails, MenuInteractionHint, openDishFromRow, useMenuEntrance } from '../MenuInteraction.jsx'
-import { menuMotionStyle, resolveMenuMotion } from '../menu-motion.js'
+import { DishAction, InlineMenuDetails, MenuInteractionHint, SoldOutStamp, openDishFromRow, useMenuEntrance } from '../MenuInteraction.jsx'
+import { menuMotionStyle, resolveMenuMotion, resolvePageMotion } from '../menu-motion.js'
 import { resolveMenuTheme } from '../template-registry.js'
 import { IntegratedDishDetail } from '../templates/MenuParts.jsx'
 import { usePublicDishNavigation } from '../usePublicDishNavigation.js'
 import { CanvasElement } from './CanvasElement.jsx'
 import { GraphicDishTargets } from './GraphicDishTargets.jsx'
 import { graphicFont } from './graphic-fonts.js'
+import { graphicEntranceGroup, graphicEntranceLayer } from './graphic-page-entrance.js'
 import { resolveGraphicPage, syncGraphicCatalogue } from './graphic-model.js'
 import { graphicPageStyle } from './graphic-media.js'
 import { getGraphicCover } from './graphic-sections.js'
+import { placeGraphicCatalogueLayer, useGraphicCatalogueLayout } from './useGraphicCatalogueLayout.js'
+import { useGraphicPageEntrance } from './useGraphicPageEntrance.js'
 import './graphic-menu.css'
 
 export const GraphicArtboard = memo(function GraphicArtboard({ page, data, thumbnail = false, onDishOpen, maxHeight = Infinity, photos = true, coverOnly = false }) {
   const host = useRef(null)
   const board = useRef(null)
   const [width, setWidth] = useState(0)
-  const [measured, setMeasured] = useState(null)
+  const catalogueLayout = useGraphicCatalogueLayout(board, page, !coverOnly)
 
   useLayoutEffect(() => {
     const element = host.current
@@ -32,25 +35,7 @@ export const GraphicArtboard = memo(function GraphicArtboard({ page, data, thumb
     return () => observer.disconnect()
   }, [page.width])
 
-  useLayoutEffect(() => {
-    if (coverOnly) return
-    const groups = [...board.current.querySelectorAll('[data-graphic-catalog-flow]')]
-    if (!groups.length) return
-    const measure = () => {
-      const height = page.height + Math.max(0, ...groups.map(group => {
-        const layer = group.closest('[data-graphic-object]')
-        return Math.ceil(group.offsetHeight - layer.offsetHeight)
-      }))
-      setMeasured(current => current?.page === page && current.height === height ? current : { page, height })
-    }
-    const observer = new ResizeObserver(measure)
-    groups.forEach(group => observer.observe(group))
-    measure()
-    return () => observer.disconnect()
-  }, [page, coverOnly])
-
-  const height = !coverOnly && measured?.page === page ? measured.height : page.height
-  const catalogueGrowth = height - page.height
+  const height = page.height + catalogueLayout.growth
   const scale = Math.min(1, (width || page.width) / page.width, maxHeight / height)
   const section = coverOnly ? getGraphicCover(page) : null
   const visible = page.objects.filter((object) => !object.hidden)
@@ -66,19 +51,23 @@ export const GraphicArtboard = memo(function GraphicArtboard({ page, data, thumb
           ...graphicPageStyle(page),
         }}>
           {visible.map((object) => {
+            const placed = placeGraphicCatalogueLayer(object, catalogueLayout.growth)
             const inCatalog = section && (object.y >= section.height || section.catalogIds.has(object.id))
             return (
               <div className="graph-artboard__object" data-graphic-object={object.id} key={object.id}
+                data-graphic-catalog-layer={object.type === 'catalog' ? object.id : undefined}
+                data-graphic-entrance-layer={graphicEntranceLayer(object, page)}
+                data-graphic-entrance-group={graphicEntranceGroup(object)}
                 data-menu-index={inCatalog || undefined} hidden={inCatalog || undefined}
                 data-analytics-category={object.binding?.kind === 'category' && object.binding.field === 'name' ? object.binding.id : undefined}
                 data-menu-reveal={onDishOpen ? (object === cover ? 'cover' : object.binding?.kind === 'category' ? 'category'
                   : object.binding?.kind === 'dish' && object.type !== 'video' ? 'dish'
                     : object.props?.semantic === 'heading' ? 'heading' : undefined) : undefined} style={{
-                left: object.x, top: object.y + (object.props?.section === 'catalog-foot' ? catalogueGrowth : 0),
-                width: object.width, height: object.height + (object.props?.section === 'catalog-frame' ? catalogueGrowth : 0),
+                left: placed.x, top: placed.y, width: placed.width, height: placed.height,
                 transform: `rotate(${object.rotation || 0}deg)`,
               }}>
-                <CanvasElement object={object} data={data} thumbnail={thumbnail} pdfInk={page.pdfInk} onDishOpen={object.type === 'catalog' ? onDishOpen : undefined} />
+                <CanvasElement object={object} data={data} thumbnail={thumbnail} pdfInk={page.pdfInk}
+                  showStockStamps={Boolean(onDishOpen)} onDishOpen={object.type === 'catalog' ? onDishOpen : undefined} />
               </div>
             )
           })}
@@ -105,11 +94,11 @@ function ReadingMenu({ data, dishes, title, onDishOpen, photos }) {
               const pricing = getProductPricing(dish, data.dishes)
               const photo = getProductPhoto(dish, pricing)
               return <li key={dish.id} data-menu-dish={dish.id} data-menu-reveal="dish">
-                <div><DishAction dish={{ ...dish, photo }} photos={photos} open={onDishOpen}>{dish.name}</DishAction><p>{dish.description}</p></div>
-                <span>{formatProductPrice(dish, data.dishes)}
+                <div><DishAction dish={{ ...dish, photo }} photos={photos} soldOut={!pricing.available} open={onDishOpen}>{dish.name}</DishAction><p>{dish.description}</p></div>
+                <span className="graph-reading__price">{formatProductPrice(dish, data.dishes)}
                   {pricing.originalPrice != null && dish.type === 'promotion' && <del>{formatPrice(pricing.originalPrice)}</del>}
-                  {!pricing.available && <small>Agotado</small>}
                 </span>
+                {!pricing.available && <SoldOutStamp />}
               </li>
             })}</ul>
           </section>
@@ -118,6 +107,17 @@ function ReadingMenu({ data, dishes, title, onDishOpen, photos }) {
       {!dishes.length && <p>La carta aún no tiene platos.</p>}
     </section>
   )
+}
+
+function GraphicMenuPage({ page, index, motion, detailOpen, reading, data, onDishOpen, photos }) {
+  const host = useRef(null)
+  useGraphicPageEntrance(host, motion, 0, { autoplay: true, enabled: !detailOpen && !reading })
+
+  return <section ref={host} className="graph-menu__page" id={`grafico-${page.id}`} aria-label={page.name || `Página ${index + 1}`}
+    data-graphic-page-motion={motion?.intensity === 0 ? 'none' : motion?.preset} data-menu-index hidden={detailOpen && index > 0}
+    style={motion && menuMotionStyle(motion)}>
+    <GraphicArtboard page={page} data={data} onDishOpen={onDishOpen} photos={photos} coverOnly={detailOpen && index === 0} />
+  </section>
 }
 
 export default function GraphicMenu({ data: catalog, document: source, device, preview = false, checkoutContent, cartBar }) {
@@ -197,11 +197,9 @@ export default function GraphicMenu({ data: catalog, document: source, device, p
             inert={detailOpen || undefined} aria-hidden={detailOpen || undefined} style={{ visibility: detailOpen ? 'hidden' : undefined }}>
             {pages.map(({ id, name }, index) => <a href={`#grafico-${id}`} key={id}>{name || `Página ${index + 1}`}</a>)}
           </nav>}
-          {pages.map((page, index) => <section className="graph-menu__page" id={`grafico-${page.id}`} aria-label={page.name || `Página ${index + 1}`}
-            key={page.id} data-menu-index hidden={detailOpen && index > 0}>
-            <GraphicArtboard page={page} data={data} onDishOpen={navigation.openDish} photos={theme.settings.showPhotos}
-              coverOnly={detailOpen && index === 0} />
-          </section>)}
+          {pages.map((page, index) => <GraphicMenuPage key={page.id} page={page} index={index}
+            motion={page.motion && resolvePageMotion(page, document)} detailOpen={detailOpen} reading={textList}
+            data={data} onDishOpen={navigation.openDish} photos={theme.settings.showPhotos} />)}
           {supplemental.length > 0 && <div data-menu-index hidden={detailOpen}>
             <ReadingMenu data={data} dishes={supplemental} title="Más de la carta" onDishOpen={navigation.openDish} photos={theme.settings.showPhotos} />
           </div>}

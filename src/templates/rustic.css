@@ -210,14 +210,6 @@
 
 .rustic-menu__empty { text-align: center; margin-inline: auto; }
 
-.rustic-menu__sold {
-  display: inline-block;
-  margin-top: 7px;
-  color: #7a391f;
-  font-size: calc(0.77rem * var(--theme-scale));
-  font-weight: 740;
-}
-
 .rustic-menu__photo {
   width: 98px;
   height: 62px;

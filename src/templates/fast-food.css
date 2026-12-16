@@ -210,15 +210,6 @@
   white-space: nowrap;
 }
 
-.fast-menu__sold {
-  padding: 2px 6px;
-  border-radius: 4px;
-  color: #6e301d;
-  background: #f5ded0;
-  font-size: calc(0.75rem * var(--theme-scale));
-  font-weight: 700;
-}
-
 .fast-menu__arrow { margin-left: auto; color: var(--theme-primary); }
 
 .fast-menu__empty {
@@ -272,8 +263,6 @@
   }
   .fast-menu__price { font-size: calc(1.05rem * var(--theme-scale)); }
   .fast-menu__arrow { grid-column: 2; grid-row: 1; }
-  .fast-menu__sold { grid-column: 1 / -1; justify-self: start; }
-  .fast-menu__grid:has(.fast-menu__sold) .fast-menu__item-end { grid-template-rows: auto calc(1.25rem * var(--theme-scale)); }
 }
 
 @media (max-width: 400px) {

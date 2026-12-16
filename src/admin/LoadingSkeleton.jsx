@@ -11,24 +11,29 @@ function LoadingRegion({ label, className = '', children }) {
   </div>
 }
 
-function Chart({ kind = 'bars' }) {
-  return <div className="sk-card sk-chart">
-    <div className="sk-row"><Skeleton width={32} height={32} /><Skeleton width="56%" height={15} /></div>
-    <div className={`sk-chart-body sk-chart-${kind}`}>
-      {kind === 'ring' ? <div className="sk-ring" /> : [34, 56, 42, 72, 48, 86, 65].map((height, i) =>
-        <Skeleton key={i} height={`${height}%`} />)}
-    </div>
-    <Skeleton width="38%" height={12} />
-  </div>
-}
-
 function ChartLayout() {
   return <>
-    <div className="sk-chart-grid"><Chart kind="ring" /><Chart /><Chart kind="horizontal" /></div>
-    <div className="sk-ranking">
-      <div className="sk-card sk-table"><Skeleton width="46%" height={18} />
-        {Array.from({ length: 4 }, (_, i) => <div className="sk-row" key={i}><Skeleton width={36} height={32} /><Skeleton width="48%" height={14} /><Skeleton width="16%" height={14} /></div>)}
-      </div><Chart kind="horizontal" />
+    <div className="sk-chart-grid">
+      <div className="sk-card sk-chart">
+        <div className="sk-row"><Skeleton width={30} height={30} /><Skeleton width={145} height={16} /></div>
+        <div className="sk-row"><Skeleton width={48} height={11} /><Skeleton width={120} height={11} /></div>
+        <div className="sk-chart-body">{[34, 56, 42, 72, 48, 86, 65].map((height, i) =>
+          <Skeleton key={i} height={`${height}%`} />)}</div>
+        <div className="sk-row"><Skeleton width={60} height={11} /></div>
+      </div>
+      <div className="sk-card sk-chart sk-top-products">
+        <Skeleton width={168} height={16} />
+        <div className="sk-top-rows">{[100, 75, 62, 47, 32].map((width, i) => <div className="sk-row" key={i}>
+          <Skeleton width={22} height={22} />
+          <div className="sk-stack"><Skeleton width="72%" height={12} /><Skeleton width={`${width}%`} height={5} /></div>
+          <Skeleton width={20} height={14} />
+        </div>)}</div>
+        <Skeleton width={122} height={12} />
+      </div>
+    </div>
+    <div className="sk-card sk-table">
+      <Skeleton width={175} height={18} />
+      {Array.from({ length: 4 }, (_, i) => <div className="sk-row" key={i}><Skeleton width={36} height={32} /><Skeleton width="48%" height={14} /><Skeleton width="16%" height={14} /></div>)}
     </div>
   </>
 }
@@ -39,12 +44,13 @@ export function ChartsSkeleton() {
 
 export function OverviewSkeleton() {
   return <LoadingRegion label="Cargando resumen" className="sk-dashboard">
-    <div className="sk-heading"><div><Skeleton width={150} height={30} /><Skeleton width="min(320px, 75vw)" height={15} /></div><div className="sk-heading-actions"><Skeleton width={150} height={42} /><Skeleton width={120} height={42} /></div></div>
-    <div className="sk-metrics">{Array.from({ length: 4 }, (_, i) => <div className="sk-card sk-metric" key={i}>
-      <div className="sk-row"><Skeleton width={43} height={43} /><div className="sk-stack"><Skeleton width="90%" height={14} /><Skeleton width={58} height={27} /></div></div>
-      <div className="sk-metric-foot"><Skeleton width="58%" height={12} /></div>
+    <div className="sk-heading"><div><Skeleton width={146} height={30} /><Skeleton width={170} height={13} /></div><div className="sk-heading-actions"><Skeleton width={160} height={44} /><Skeleton width={134} height={44} /></div></div>
+    <div className="sk-card sk-metrics">{Array.from({ length: 4 }, (_, i) => <div className="sk-metric" key={i}>
+      <div className="sk-row"><Skeleton width={16} height={16} /><Skeleton width="68%" height={12} /></div>
+      <Skeleton width={48} height={30} />
+      <Skeleton width="58%" height={11} />
     </div>)}</div>
-    <div className="sk-heading"><Skeleton width={200} height={13} /><Skeleton width={130} height={13} /></div>
+    <Skeleton width={184} height={13} />
     <ChartLayout />
   </LoadingRegion>
 }
