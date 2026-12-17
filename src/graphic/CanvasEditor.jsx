@@ -1,11 +1,14 @@
-import { memo, useEffect, useRef, useState } from 'react'
-import { Hand, LockKeyhole, RotateCw } from 'lucide-react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Hand, LockKeyhole, Move, RotateCw } from 'lucide-react'
 import { CanvasElement } from './CanvasElement.jsx'
+import { GraphicDishTargets } from './GraphicDishTargets.jsx'
 import InlineCanvasText from './InlineCanvasText.jsx'
-import { cataloguePartOffset, catalogueTextElement } from './graphic-catalogue-parts.js'
+import { anchor, center, measureCatalogueFrame, resizeFrame, rotate } from './canvas-geometry.js'
+import { CATALOGUE_PART_SCALE, cataloguePartOffset, cataloguePartTransform, catalogueTextElement } from './graphic-catalogue-parts.js'
 import { graphicEntranceGroup, graphicEntranceLayer } from './graphic-page-entrance.js'
 import { graphicPageStyle } from './graphic-media.js'
-import { getGraphicText } from './graphic-text.js'
+import { getGraphicText, getGraphicTextCapabilities } from './graphic-text.js'
+import { pdfInkAppearance } from './pdf-import-layout.js'
 import useCanvasViewport from './useCanvasViewport.js'
 import { placeGraphicCatalogueLayer, useGraphicCatalogueLayout } from './useGraphicCatalogueLayout.js'
 import { useGraphicPageEntrance } from './useGraphicPageEntrance.js'
@@ -19,6 +22,10 @@ const corners = [
   { key: 'se', x: 1, y: 1, label: 'inferior derecha' },
   { key: 'sw', x: -1, y: 1, label: 'inferior izquierda' },
 ]
+const rotationSides = [
+  { side: 'top', x: 0, y: -1 }, { side: 'bottom', x: 0, y: 1 },
+  { side: 'right', x: 1, y: 0 }, { side: 'left', x: -1, y: 0 },
+]
 const textInput = 'input, textarea, select, [contenteditable], [data-canvas-edit]'
 
 function catalogueHit(object, element) {
@@ -28,35 +35,38 @@ function catalogueHit(object, element) {
   } }
 }
 
-function catalogueTextAt(object, layer, point) {
+function cataloguePartAt(object, layer, point) {
   for (const element of layer.ownerDocument.elementsFromPoint(point.x, point.y)) {
     if (!layer.contains(element)) continue
     const hit = catalogueHit(object, element)
-    if (hit && catalogueTextElement(object, hit.part.key)) return hit.part
+    if (hit) return hit.part
   }
+}
+
+function canvasPiecesAt(artwork, objects, point) {
+  if (!artwork) return []
+  const pieces = new Map()
+  for (const element of artwork.ownerDocument.elementsFromPoint(point.x, point.y)) {
+    const layer = element.closest('[data-object-id]')
+    if (!layer || !artwork.contains(layer)) continue
+    const object = objects.get(layer.dataset.objectId)
+    if (!object) continue
+    const hit = catalogueHit(object, element)
+    const piece = hit?.part || { objectId: object.id, label: object.name || 'Objeto' }
+    const key = JSON.stringify([piece.objectId, piece.key])
+    if (!pieces.has(key)) pieces.set(key, piece)
+  }
+  return [...pieces.values()]
+}
+
+function canvasCataloguePart(board, { objectId, key }) {
+  return board?.querySelector(`[data-object-id="${CSS.escape(objectId)}"] [data-graphic-catalog-part="${CSS.escape(key)}"]`)
 }
 
 function clearCatalogueDrag(session) {
   if (session?.kind !== 'catalogue-part') return
-  session.target.style.removeProperty('--catalog-part-drag-x')
-  session.target.style.removeProperty('--catalog-part-drag-y')
-}
-
-function rotate({ x, y }, degrees) {
-  const angle = degrees * Math.PI / 180
-  const sine = Math.sin(angle)
-  const cosine = Math.cos(angle)
-  return { x: x * cosine - y * sine, y: x * sine + y * cosine }
-}
-
-function center(box) {
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-}
-
-function anchor(box, corner) {
-  const midpoint = center(box)
-  const offset = rotate({ x: corner.x * box.width / 2, y: corner.y * box.height / 2 }, box.rotation || 0)
-  return { x: midpoint.x + offset.x, y: midpoint.y + offset.y }
+  for (const property of ['x', 'y', 'rotation', 'scale']) session.target.style.removeProperty(`--catalog-part-drag-${property}`)
+  session.target.removeAttribute('data-graphic-part-preview')
 }
 
 function bounds(boxes) {
@@ -94,6 +104,25 @@ function intersects(area, object) {
     const edge = (axis === 'x' ? object.width : object.height) / 2
     return Math.min(...points.map((point) => point[axis])) <= edge && Math.max(...points.map((point) => point[axis])) >= -edge
   })
+}
+
+function rotationControlSide(frame, others, scale) {
+  const pivot = center(frame)
+  const gap = 29 / scale
+  const radius = 16 / scale
+  let best = 'top'
+  let leastOverlap = Infinity
+  for (const { side, x, y } of rotationSides) {
+    const offset = rotate({ x: x * (frame.width / 2 + gap), y: y * (frame.height / 2 + gap) }, frame.rotation || 0)
+    const hit = { x: pivot.x + offset.x - radius, y: pivot.y + offset.y - radius, width: radius * 2, height: radius * 2 }
+    const overlaps = others.filter(object => intersects(hit, object)).length
+    if (!overlaps) return side
+    if (overlaps < leastOverlap) {
+      leastOverlap = overlaps
+      best = side
+    }
+  }
+  return best
 }
 
 const clientPoint = (event) => ({ x: event.clientX, y: event.clientY })
@@ -157,26 +186,23 @@ function moveObjects(session, delta, snapPx) {
 }
 
 function resizeObjects(session, delta, proportional) {
-  const { frame, handle, objects } = session
-  const rotation = frame.rotation || 0
-  const fixed = anchor(frame, { x: -handle.x, y: -handle.y })
-  const initial = anchor(frame, handle)
-  const local = rotate({ x: initial.x + delta.x - fixed.x, y: initial.y + delta.y - fixed.y }, -rotation)
-  const minWidth = Math.min(12, frame.width)
-  const minHeight = Math.min(12, frame.height)
-  let width = Math.max(minWidth, local.x * handle.x)
-  let height = Math.max(minHeight, local.y * handle.y)
-  if (proportional || objects.length > 1 || objects[0].keepRatio || objects[0].style?.lockAspect) {
-    const projected = (width * frame.width + height * frame.height) / (frame.width ** 2 + frame.height ** 2)
-    const factor = Math.max(minWidth / frame.width, minHeight / frame.height, projected)
-    width = frame.width * factor
-    height = frame.height * factor
-  }
-  const offset = rotate({ x: handle.x * width / 2, y: handle.y * height / 2 }, rotation)
-  const x = fixed.x + offset.x - width / 2
-  const y = fixed.y + offset.y - height / 2
-  if (objects.length === 1) return { [objects[0].id]: geometry({ x, y, width, height, rotation }) }
+  const { frame, handle, objects, resizeText } = session
+  const [first] = objects
+  const size = resizeText ? first.style?.size || first.style?.textSize || 20 : 0
+  const next = resizeFrame(frame, handle, delta, {
+    proportional: proportional || objects.length > 1 || first.type === 'text' || first.keepRatio || first.style?.lockAspect,
+    minFactor: size ? Math.min(6 / size, 1) : 0,
+    maxFactor: size ? Math.max(420 / size, 1) : Infinity,
+  })
+  const { x, y, width } = next
   const factor = width / frame.width
+  if (objects.length === 1) {
+    const style = size && factor !== 1 && {
+      size: round(size * factor),
+      ...(Number.isFinite(first.style?.letterSpacing) && { letterSpacing: round(first.style.letterSpacing * factor) }),
+    }
+    return { [first.id]: { ...geometry(next), ...(style && { style }) } }
+  }
   return Object.fromEntries(objects.map(object => [object.id, geometry({
     ...object,
     x: x + (object.x - frame.x) * factor,
@@ -205,15 +231,19 @@ function pointerAngle(point, frame) {
   return Math.atan2(point.y - pivot.y, point.x - pivot.x) * 180 / Math.PI
 }
 
-function TransformControls({ frame, angle, onStart, onResizeKey, onRotateKey }) {
+function TransformControls({ frame, angle, rotationSide, catalogue, onStart, onResizeKey, onRotateKey }) {
+  const moveLabel = catalogue ? 'Mover pieza seleccionada' : 'Mover selección'
   return (
-    <div className="gc-transform" style={cssRect(frame)} aria-label="Controles de transformación">
+    <div className="gc-transform" style={cssRect(frame)} data-rotation-side={rotationSide}
+      data-catalogue-transform={catalogue || undefined} aria-label="Controles de transformación">
       <div className="gc-rotation-stem" aria-hidden="true" />
       <button
         type="button" className="gc-rotation" aria-label="Girar selección" title="Girar selección"
         onPointerDown={event => onStart(event, 'rotate')}
         onKeyDown={onRotateKey}
       ><RotateCw size={14} aria-hidden="true" /></button>
+      <button type="button" className="gc-piece-grip" aria-label={moveLabel} title={moveLabel}
+        onPointerDown={event => onStart(event, 'move')}><Move size={14} aria-hidden="true" /></button>
       {corners.map(corner => (
         <button
           key={corner.key} type="button" className={`gc-handle gc-handle--${corner.key}`}
@@ -233,7 +263,8 @@ export default function CanvasEditor({
   zoom = null, onZoomChange, onScaleChange, recenterKey, coverGuide,
   showGrid = false, snap = true, device = 'desktop', fitMode = 'contain', onDishOpen,
   entranceMotion, entranceRevision = 0,
-  cataloguePart, onSelectCataloguePart, onMoveCataloguePart, onEditCatalogueTextCommit,
+  cataloguePart, onSelectCataloguePart, onTransformCataloguePart, onEditCatalogueTextCommit,
+  revealSelection, editorPane, onCanvasPieces, onEditCanvasPiece,
 }) {
   const workspace = useRef(null)
   const board = useRef(null)
@@ -253,9 +284,11 @@ export default function CanvasEditor({
   const [readyToPan, setReadyToPan] = useState(false)
   const [dropping, setDropping] = useState(false)
   const [edit, setEdit] = useState(null)
+  const [partFrame, setPartFrame] = useState(null)
   const catalogueLayout = useGraphicCatalogueLayout(board, page)
-  const originals = new Map(page?.objects?.filter(object => !object.hidden).map(object => [object.id, object]))
-  const objects = [...originals.values()].map(object => placeGraphicCatalogueLayer(object, catalogueLayout.growth, catalogueLayout.heights.get(object.id)))
+  const originals = useMemo(() => new Map(page?.objects?.filter(object => !object.hidden).map(object => [object.id, object])), [page?.objects])
+  const objects = useMemo(() => [...originals.values()].map(object => placeGraphicCatalogueLayer(object, catalogueLayout.growth,
+    catalogueLayout.heights.get(object.id))), [originals, catalogueLayout])
   const pageWidth = Math.max(1, page?.width || 1)
   const designHeight = Math.max(1, page?.height || 1)
   const pageHeight = designHeight + catalogueLayout.growth
@@ -263,10 +296,15 @@ export default function CanvasEditor({
     workspace, board, pageWidth, pageHeight, designHeight, pageKey: page ? `${page.id}:${device}` : null,
     zoom, fitMode, onZoomChange, onScaleChange, recenterKey,
   })
-  const draftObjects = objects.map(object => preview?.patches?.[object.id] ? { ...object, ...preview.patches[object.id] } : object)
+  const draftObjects = preview?.patches ? objects.map(object => {
+    const patch = preview.patches[object.id]
+    return patch ? { ...object, ...patch, style: { ...object.style, ...patch.style } } : object
+  }) : objects
   const selected = draftObjects.filter(object => selectedIds.includes(object.id))
   const movable = selected.filter(object => !object.locked)
-  const selectionFrame = !cataloguePart && (preview?.frame || (movable.length > 1 ? bounds(movable) : movable[0]))
+  const selectionFrame = preview?.frame || (cataloguePart ? partFrame : movable.length > 1 ? bounds(movable) : movable[0])
+  const rotationSide = selectionFrame && (operation.current?.rotationSide
+    || rotationControlSide(selectionFrame, objects.filter(object => !selectedIds.includes(object.id)), scale))
   const editParent = draftObjects.find((object) => object.id === edit?.id)
   const editingObject = edit?.part ? null : editParent
   const editingCatalogue = edit?.part ? catalogueTextElement(editParent, edit.part.key) : null
@@ -286,6 +324,8 @@ export default function CanvasEditor({
     setEdit(null)
     setPanning(false)
   }, [page?.id, device])
+
+  useEffect(() => () => clearCatalogueDrag(operation.current), [])
 
   useEffect(() => {
     function hold(event) {
@@ -324,6 +364,36 @@ export default function CanvasEditor({
     editText(object, undefined, inlineRequest.part)
   }, [inlineRequest])
 
+  useEffect(() => {
+    if (revealSelection?.pageKey !== `${page?.id}:${device}`) return
+    const target = revealSelection.partKey
+      ? canvasCataloguePart(board.current, { objectId: revealSelection.objectId, key: revealSelection.partKey })
+      : board.current?.querySelector(`[data-object-id="${CSS.escape(revealSelection.objectId)}"]`)
+    if (target?.getClientRects().length) target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [revealSelection, page?.id, device, editorPane])
+
+  useLayoutEffect(() => {
+    const target = cataloguePart && !edit ? canvasCataloguePart(board.current, cataloguePart) : null
+    if (!target) {
+      setPartFrame(null)
+      return
+    }
+    const scroller = target.closest('.graph-element__catalog')
+    function measure() {
+      if (operation.current?.target === target) return
+      const next = measureCatalogueFrame(target, board.current, scale)?.frame || null
+      setPartFrame(previous => previous && next && Object.keys(next).every(key => next[key] === previous[key]) ? previous : next)
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(target)
+    scroller?.addEventListener('scroll', measure)
+    measure()
+    return () => {
+      observer.disconnect()
+      scroller?.removeEventListener('scroll', measure)
+    }
+  }, [cataloguePart?.objectId, cataloguePart?.key, edit, editorPane, page, data, scale, catalogueLayout.growth])
+
   function coordinates(event) {
     return documentPoint(clientPoint(event))
   }
@@ -350,6 +420,32 @@ export default function CanvasEditor({
     return true
   }
 
+  function startObjectMove(event, subjects, clickSelection, touchSelection = null) {
+    const subjectIds = new Set(subjects.map(object => object.id))
+    const targets = objects.filter(item => !subjectIds.has(item.id)).map(item => bounds([item]))
+    const guides = {
+      x: [0, pageWidth / 2, pageWidth, ...targets.flatMap(box => pointsFor(box, 'x'))],
+      y: [0, pageHeight / 2, pageHeight, ...targets.flatMap(box => pointsFor(box, 'y'))],
+    }
+    start(event, { kind: 'move', objects: subjects, bounds: bounds(subjects), guides, touchSelection, clickSelection })
+  }
+
+  function partGesture(part, target, action, handle) {
+    const object = originals.get(part.objectId)
+    const measured = measureCatalogueFrame(target, board.current, scale)
+    if (!object || object.locked || !measured) return null
+    return {
+      ...measured, kind: 'catalogue-part', action, part, target, handle, rotationSide,
+      offset: cataloguePartOffset(object, part.key), initialTransform: cataloguePartTransform(object, part.key),
+    }
+  }
+
+  function startPartGesture(event, part, target, action, handle) {
+    const session = partGesture(part, target, action, handle)
+    if (!session) return
+    start(event, { ...session, lastAngle: pointerAngle(coordinates(event), session.frame), angleChange: 0 })
+  }
+
   function objectDown(event, object) {
     if (event.button !== 0 || editingObject?.id === object.id || operation.current) return
     event.stopPropagation()
@@ -359,6 +455,7 @@ export default function CanvasEditor({
     const touch = event.pointerType === 'touch'
     if (!touch) event.currentTarget.focus({ preventScroll: true })
     const additive = addSelection(event)
+    if (onCanvasPieces && !additive) onCanvasPieces(canvasPiecesAt(artwork.current, originals, clientPoint(event)))
     const hit = !additive && !event.altKey && catalogueHit(object, event.target)
     if (hit && onSelectCataloguePart && !object.locked) {
       const { target, part } = hit
@@ -368,45 +465,79 @@ export default function CanvasEditor({
         return
       }
       onSelectCataloguePart(part)
-      start(event, { kind: 'catalogue-part', part, target, offset: cataloguePartOffset(object, key), rotation: object.rotation || 0 })
+      startPartGesture(event, part, target, 'move')
       return
     }
     if (additive && object.locked) return
-    const relatives = object.locked ? [object.id] : groupExpand(objects, [object.id], true)
-    const previouslySelected = relatives.some(id => selectedIds.includes(id))
+    const previouslySelected = selectedIds.includes(object.id)
+    const isolated = object.locked || event.altKey || (!additive && previouslySelected && selectedIds.length === 1)
+    const relatives = isolated ? [object.id] : groupExpand(objects, [object.id], true)
+    const groupSelected = relatives.some(id => selectedIds.includes(id))
     const ids = additive
-      ? previouslySelected ? selectedIds.filter(id => !relatives.includes(id)) : [...new Set([...selectedIds, ...relatives])]
-      : previouslySelected ? groupExpand(objects, selectedIds) : relatives
+      ? groupSelected ? selectedIds.filter(id => !relatives.includes(id)) : [...new Set([...selectedIds, ...relatives])]
+      : !isolated && previouslySelected ? selectedIds : relatives
+    const clickSelection = additive ? ids : previouslySelected ? [object.id] : relatives
     if (!touch) onSelect?.(ids)
     const subjects = objects.filter(item => ids.includes(item.id) && !item.locked)
     const browsingCatalogue = touch && !previouslySelected && catalogueLayout.heights.has(object.id)
     if (browsingCatalogue || !ids.includes(object.id) || object.locked || subjects.length === 0) {
-      if (touch) startPan(event, true, ids)
+      if (touch) startPan(event, true, clickSelection)
       return
     }
-    const targets = objects.filter(item => !ids.includes(item.id)).map(item => bounds([item]))
-    const guides = {
-      x: [0, pageWidth / 2, pageWidth, ...targets.flatMap(box => pointsFor(box, 'x'))],
-      y: [0, pageHeight / 2, pageHeight, ...targets.flatMap(box => pointsFor(box, 'y'))],
-    }
-    start(event, { kind: 'move', objects: subjects, bounds: bounds(subjects), guides, touchSelection: touch ? ids : null })
+    startObjectMove(event, subjects, touch || clickSelection !== ids ? clickSelection : null, touch ? ids : null)
   }
 
   function backgroundDown(event) {
     if (!board.current || operation.current || event.target.closest(textInput)) return
     if (startPan(event, event.pointerType === 'touch')) return
     if (event.button !== 0 || editPendingChoice()) return
+    if (!addSelection(event)) onCanvasPieces?.([])
     workspace.current.focus({ preventScroll: true })
     start(event, { kind: 'marquee', initial: addSelection(event) ? selectedIds : [] })
   }
 
   function startTransform(event, kind, handle) {
-    if (event.button !== 0 || !selectionFrame || operation.current) return
+    if (event.button !== 0 || !selectionFrame || operation.current || editPendingChoice()) return
     event.stopPropagation()
     if (startPan(event)) return
+    if (cataloguePart) return startPartGesture(event, cataloguePart, canvasCataloguePart(board.current, cataloguePart), kind, handle)
+    if (kind === 'move') return startObjectMove(event, movable, null)
     const frame = selectionFrame
     const initialAngle = pointerAngle(coordinates(event), frame)
-    start(event, { kind, handle, frame, objects: movable, lastAngle: initialAngle, angleChange: 0 })
+    start(event, { kind, ...resizeSelection(frame, handle), lastAngle: initialAngle, angleChange: 0, rotationSide })
+  }
+
+  function resizeSelection(frame, handle) {
+    const object = movable[0]
+    const crop = object.props?.pdfInk
+    const originalInk = crop && page.pdfInk?.id === crop.pageId && crop.appearance === pdfInkAppearance(object.style)
+      && crop.text === getGraphicText(object, data)
+    return { frame, handle, objects: movable, resizeText: movable.length === 1 && object.type === 'text' && !originalInk }
+  }
+
+  function partChange(session, delta, angle) {
+    const { action, initialTransform, frame, handle, offset, parentInverse } = session
+    if (action === 'rotate') {
+      return { frame: { ...frame, rotation: angle }, patch: { rotation: initialTransform.rotation + angle - frame.rotation } }
+    }
+    const next = action === 'resize' ? resizeFrame(frame, handle, delta, {
+      proportional: true, minimumSize: 0,
+      minFactor: CATALOGUE_PART_SCALE.min / initialTransform.scale, maxFactor: CATALOGUE_PART_SCALE.max / initialTransform.scale,
+    }) : { ...frame, x: frame.x + delta.x, y: frame.y + delta.y }
+    const from = center(frame)
+    const to = center(next)
+    const local = parentInverse.transformPoint({ x: to.x - from.x, y: to.y - from.y })
+    const patch = { x: offset.x + local.x, y: offset.y + local.y }
+    if (action === 'resize') patch.scale = initialTransform.scale * next.width / frame.width
+    return { frame: next, patch }
+  }
+
+  function turnedAngle(session, point, snapAngle) {
+    const current = pointerAngle(point, session.frame)
+    session.angleChange += normalizedAngle(current - session.lastAngle)
+    session.lastAngle = current
+    const angle = (session.frame.rotation || 0) + session.angleChange
+    return snapAngle ? Math.round(angle / 15) * 15 : angle
   }
 
   function previewTransform(next) {
@@ -471,20 +602,22 @@ export default function CanvasEditor({
     if (!session.moved && session.kind === 'move' && session.touchSelection) onSelect?.(session.touchSelection)
     session.moved = true
     if (session.kind === 'catalogue-part') {
-      const movement = rotate(delta, -session.rotation)
-      session.position = { x: session.offset.x + movement.x, y: session.offset.y + movement.y }
-      session.target.style.setProperty('--catalog-part-drag-x', `${movement.x}px`)
-      session.target.style.setProperty('--catalog-part-drag-y', `${movement.y}px`)
-      return
+      const angle = session.action === 'rotate' ? turnedAngle(session, point, event.shiftKey) : null
+      const { frame, patch } = partChange(session, delta, angle)
+      session.patch = patch
+      session.target.setAttribute('data-graphic-part-preview', '')
+      if (patch.x !== undefined) {
+        session.target.style.setProperty('--catalog-part-drag-x', `${patch.x - session.offset.x}px`)
+        session.target.style.setProperty('--catalog-part-drag-y', `${patch.y - session.offset.y}px`)
+      }
+      if (patch.rotation !== undefined) session.target.style.setProperty('--catalog-part-drag-rotation', `${patch.rotation}deg`)
+      if (patch.scale !== undefined) session.target.style.setProperty('--catalog-part-drag-scale', patch.scale)
+      return previewTransform({ frame, angle })
     }
     if (session.kind === 'marquee') return setMarquee(rectangle(session.point, point))
     if (session.kind === 'move') return previewTransform(moveObjects(session, delta, snap && !event.altKey ? 6 / scale : 0))
     if (session.kind === 'resize') return previewTransform({ patches: resizeObjects(session, delta, event.shiftKey) })
-    const current = pointerAngle(point, session.frame)
-    session.angleChange += normalizedAngle(current - session.lastAngle)
-    session.lastAngle = current
-    const raw = (session.frame.rotation || 0) + session.angleChange
-    const angle = event.shiftKey ? Math.round(raw / 15) * 15 : raw
+    const angle = turnedAngle(session, point, event.shiftKey)
     const difference = angle - (session.frame.rotation || 0)
     previewTransform({
       patches: spinObjects(session, difference),
@@ -524,13 +657,15 @@ export default function CanvasEditor({
       onSelect?.([...new Set([...session.initial, ...groupExpand(objects, hits, true)])])
     }
     if (!cancel && session.kind === 'pan' && session.clearOnTap && !session.moved) onSelect?.([])
-    if (!cancel && session.touchSelection && !session.moved) {
+    if (!cancel && !session.moved && session.clickSelection) onSelect?.(session.clickSelection)
+    if (!cancel && session.kind === 'pan' && session.touchSelection && !session.moved) {
       if (Array.isArray(session.touchSelection)) onSelect?.(session.touchSelection)
       else onSelectCataloguePart?.(session.touchSelection)
     }
     if (session.kind === 'catalogue-part') {
       clearCatalogueDrag(session)
-      if (!cancel && session.position) onMoveCataloguePart?.(session.part.objectId, session.part.key, session.position)
+      setPartFrame(measureCatalogueFrame(session.target, board.current, scale)?.frame || null)
+      if (!cancel && session.patch) onTransformCataloguePart?.(session.part.objectId, session.part.key, session.patch)
     }
     if (!cancel && pending.current?.patches) commitTransforms(pending.current.patches, session.objects)
     pending.current = null
@@ -546,18 +681,35 @@ export default function CanvasEditor({
       const original = originals.get(object.id)
       if (!next || !original) return []
       const previous = geometry(object)
-      if (!Object.keys(next).some(key => next[key] !== previous[key])) return []
-      return [[object.id, geometry({
+      if (!next.style && !Object.keys(next).some(key => next[key] !== previous[key])) return []
+      const box = geometry({
         ...next,
         y: original.y + next.y - previous.y,
         height: Math.max(1, original.height + next.height - previous.height),
-      })]]
+      })
+      return [[object.id, { ...box, ...(next.style && { style: next.style }) }]]
     }))
     if (Object.keys(edits).length) onTransform?.(edits)
   }
 
   function editPendingChoice() {
     return Boolean(editDraft.current?.bound && editDraft.current.text !== editDraft.current.initial)
+  }
+
+  function activatePiece(object, point, part) {
+    if (editPendingChoice() || object.hidden || object.locked) return
+    const element = part ? catalogueTextElement(object, part.key) : object
+    const capabilities = getGraphicTextCapabilities(element, data)
+    if (element?.type === 'text' && (capabilities.canLocal || capabilities.canOriginal || capabilities.canRestore || !onEditCanvasPiece)) {
+      editText(object, point, part)
+    } else onEditCanvasPiece?.(part || { objectId: object.id, label: object.name })
+  }
+
+  function activateAtPoint(event, object) {
+    if (event.target.closest(textInput)) return
+    event.stopPropagation()
+    const point = clientPoint(event)
+    activatePiece(object, point, cataloguePartAt(object, event.currentTarget, point))
   }
 
   function editText(object, initialPoint, part) {
@@ -625,14 +777,30 @@ export default function CanvasEditor({
     if (!delta) return
     event.preventDefault()
     event.stopPropagation()
-    commitTransforms(resizeObjects({ frame: selectionFrame, handle, objects: movable }, delta, event.shiftKey), movable)
+    if (cataloguePart) {
+      const session = partGesture(cataloguePart, canvasCataloguePart(board.current, cataloguePart), 'resize', handle)
+      if (session) {
+        const step = event.shiftKey ? 10 : 1
+        const { patch } = partChange(session, { x: delta.x * step, y: delta.y * step })
+        onTransformCataloguePart?.(cataloguePart.objectId, cataloguePart.key, patch)
+      }
+      return
+    }
+    commitTransforms(resizeObjects(resizeSelection(selectionFrame, handle), delta, event.shiftKey), movable)
   }
 
   function rotateByKey(event) {
     if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return
     event.preventDefault()
     event.stopPropagation()
-    commitTransforms(spinObjects({ frame: selectionFrame, objects: movable }, (event.key === 'ArrowLeft' ? -1 : 1) * (event.shiftKey ? 15 : 1)), movable)
+    const degrees = (event.key === 'ArrowLeft' ? -1 : 1) * (event.shiftKey ? 15 : 1)
+    if (cataloguePart) {
+      const object = originals.get(cataloguePart.objectId)
+      const { rotation } = cataloguePartTransform(object, cataloguePart.key)
+      onTransformCataloguePart?.(cataloguePart.objectId, cataloguePart.key, { rotation: rotation + degrees })
+      return
+    }
+    commitTransforms(spinObjects({ frame: selectionFrame, objects: movable }, degrees), movable)
   }
 
   return (
@@ -641,6 +809,14 @@ export default function CanvasEditor({
       ref={workspace} data-device={device} data-scale={scale} tabIndex={0} role="region" aria-label="Lienzo gráfico"
       onPointerEnter={() => { pointerOver.current = true }}
       onPointerLeave={() => { pointerOver.current = false }}
+      onContextMenu={event => {
+        if (!onCanvasPieces || event.target.closest(textInput) || editPendingChoice()) return
+        const point = clientPoint(event)
+        const pieces = canvasPiecesAt(artwork.current, originals, point)
+        if (!pieces.length) return
+        event.preventDefault()
+        onCanvasPieces(pieces, point)
+      }}
       onPointerDownCapture={registerTouch} onPointerDown={backgroundDown} onPointerMove={pointerMove} onPointerUp={pointerEnd}
       onPointerCancel={event => pointerEnd(event, true)}
       onLostPointerCapture={event => {
@@ -668,7 +844,6 @@ export default function CanvasEditor({
                   const active = selectedIds.includes(object.id)
                   if (editingObject?.id === object.id) return null
                   const textEditor = edit?.id === object.id ? catalogueTextEditor : undefined
-                  const canEdit = object.type === 'text' && !object.locked
                   const ornament = object.type === 'ornament'
                   const frame = ornament && ['frame', 'frame-double'].includes(object.props?.variant)
                   return (
@@ -682,32 +857,29 @@ export default function CanvasEditor({
                       aria-label={textEditor ? undefined : `${object.name || 'Objeto'}${object.locked ? ', bloqueado' : ''}`}
                       tabIndex={!textEditor && (index === 0 || active) ? 0 : -1}
                       onPointerDown={event => objectDown(event, object)}
-                      onDoubleClick={event => {
-                        event.stopPropagation()
-                        const point = clientPoint(event)
-                        const part = object.type === 'catalog' ? catalogueTextAt(object, event.currentTarget, point) : undefined
-                        editText(object, point, part)
-                      }}
+                      onDoubleClick={event => activateAtPoint(event, object)}
                       onKeyDown={event => {
                         if (event.key === 'Enter') {
                           event.preventDefault()
                           event.stopPropagation()
-                          onSelect?.(groupExpand(objects, [object.id]))
+                          onSelect?.(event.altKey ? [object.id] : groupExpand(objects, [object.id]))
                         }
-                        if (event.key === 'F2' && canEdit) {
+                        if (event.key === 'F2' && !object.locked) {
                           event.preventDefault()
                           event.stopPropagation()
-                          editText(object)
+                          activatePiece(object, undefined, cataloguePart?.objectId === object.id ? cataloguePart : undefined)
                         }
                       }}
                     >
-                      <div className="gc-layer-content"><LiveElement object={object} data={data} editing pdfInk={page.pdfInk} onDishOpen={onDishOpen}
+                      <div className="gc-layer-content"><LiveElement object={object} data={data} editing showStockStamps pdfInk={page.pdfInk} onDishOpen={onDishOpen}
                         editableCatalogue={Boolean(onSelectCataloguePart)} selectedCataloguePart={cataloguePart?.objectId === object.id ? cataloguePart.key : undefined}
                         catalogueTextEditor={textEditor} /></div>
                       {frame && corners.map(({ key }) => <span className={`gc-frame-edge gc-frame-edge--${key}`} key={key} aria-hidden="true" />)}
                     </div>
                   )
                 })}
+                <GraphicDishTargets page={page} objects={page.objects} data={data} scale={scale} editing selectedPart={cataloguePart}
+                  onStockDown={objectDown} onStockOpen={activateAtPoint} />
               </div>
               {editingObject && <div className="gc-layer gc-layer--editing" key={editingObject.id} data-object-id={editingObject.id}
                 style={cssRect({ ...editingObject, height: Math.max(editingObject.height, editDraft.current?.height || 0) })}>
@@ -725,7 +897,7 @@ export default function CanvasEditor({
               )) : null}
               {selectionFrame && !edit && (
                 <TransformControls
-                  frame={selectionFrame} angle={preview?.angle ?? null} onStart={startTransform}
+                  frame={selectionFrame} angle={preview?.angle ?? null} rotationSide={rotationSide} catalogue={Boolean(cataloguePart)} onStart={startTransform}
                   onResizeKey={resizeByKey} onRotateKey={rotateByKey}
                 />
               )}

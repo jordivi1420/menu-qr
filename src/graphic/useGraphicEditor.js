@@ -4,11 +4,11 @@ import { notifyAdmin } from '../admin/admin-activity.js'
 import { newId } from '../menu-data.js'
 import { resolvePageMotion } from '../menu-motion.js'
 import {
-  blankGraphicPage, createGraphicTemplate, currentGraphic, duplicateGraphicPage,
+  applySavedBrand, blankGraphicPage, createGraphicTemplate, currentGraphic, duplicateGraphicPage,
   getCustomGraphics, makeGraphicObject, makeGraphicVariant, resolveGraphicPage, syncGraphicCatalogue,
 } from './graphic-model.js'
 import { applyGraphicTextCatalog, planGraphicTextEdit } from './graphic-text.js'
-import { catalogueTextElement, placeCataloguePart, writeCataloguePartText } from './graphic-catalogue-parts.js'
+import { catalogueTextElement, placeCataloguePart, transformCataloguePart, writeCataloguePartAppearance, writeCataloguePartText } from './graphic-catalogue-parts.js'
 import { graphicSnapshot, storePublishedGraphic } from './graphic-publication.js'
 import { useTenant } from '../saas/TenantContext.js'
 import { samePublicDesign } from '../saas/publication-design.js'
@@ -183,6 +183,24 @@ export default function useGraphicEditor({ data, updateData, templateId }) {
   function setCataloguePartOffset(id, key, position) {
     return editObjects(objects => objects.map(object => object.id === id ? placeCataloguePart(object, key, position) : object),
       'Mover componente del catálogo')
+  }
+
+  function setCataloguePartTransform(id, key, patch) {
+    const label = patch.scale !== undefined ? 'Redimensionar pieza' : patch.rotation !== undefined ? 'Girar pieza' : 'Mover pieza'
+    return editObjects(objects => objects.map(object => object.id === id ? transformCataloguePart(object, key, patch) : object), label)
+  }
+
+  function setCataloguePartAppearance(id, key, patch) {
+    return editObjects(objects => objects.map(object => object.id === id ? writeCataloguePartAppearance(object, key, patch) : object),
+      'Cambiar apariencia del componente')
+  }
+
+  function editVariantPrice(productId, variantId, text) {
+    const element = { type: 'text', binding: { kind: 'dish', id: productId, variantId, field: 'variantPrice' } }
+    const plan = planGraphicTextEdit(element, data, { mode: 'original', text })
+    if (!plan.ok || !plan.catalogChange) return plan
+    const saved = commit(current.current, 'Actualizar precio de presentación', pageId, undefined, plan.catalogChange)
+    return saved ? { ok: true } : { ok: false, error: lastWriteError.current || saveError }
   }
 
   function patchCoverBoundary(detailStart) {
@@ -454,13 +472,14 @@ export default function useGraphicEditor({ data, updateData, templateId }) {
   return {
     document, page, pageId: basePage.id, device, selectedIds,
     setPageId: changePage, setDevice: changeDevice, select, patchPage, patchDocument, patchObject, patchSelected, patchCoverBoundary, setPageMotion,
-    editText, editCatalogueText, lockSelected, transform, addObject, setCataloguePartOffset,
+    editText, editCatalogueText, editVariantPrice, lockSelected, transform, addObject, setCataloguePartOffset, setCataloguePartTransform, setCataloguePartAppearance,
     hasVariant: Boolean(basePage.variants?.[device]),
     duplicate: () => insertCopies(activeObjects(), 'Duplicar objetos'),
     remove: () => editObjects((items) => items.filter((item) => item.locked || !selectedIds.includes(item.id)), 'Eliminar objetos'),
     group, ungroup, copy, paste: () => insertCopies(clipboard.current, 'Pegar objetos'),
     align, distribute, layer, reorder, addPage, duplicatePage, removePage, movePage,
     restoreOriginal: () => chooseTemplate(current.current.originId || current.current.templateId),
+    applyBrand: () => commit(applySavedBrand(current.current, data), 'Aplicar identidad', pageId, 'Identidad aplicada al borrador.'),
     restorePublished, saveDraft: () => write(current.current, pageId, 'Borrador guardado.'),
     publish, saveCustom, chooseTemplate,
     undo: () => travel('undo'), redo: () => travel('redo'),

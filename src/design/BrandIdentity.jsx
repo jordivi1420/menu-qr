@@ -1,228 +1,195 @@
-import { toast } from '../ui/toast-store.js'
-import { useRef, useState } from 'react'
-import { ArrowRight, Check, ChevronDown, ImagePlus, Plus, Trash2, UploadCloud } from 'lucide-react'
-import { newId, readImage } from '../menu-data.js'
-import { BrandMark } from '../shared.jsx'
-import { resolveMenuTheme, TEMPLATE_FONTS } from '../template-registry.js'
-import { getBrand } from './design-model.js'
+import { useCallback, useMemo, useRef, useState } from 'react'
+import { AlertCircle, ArrowUpRight, Check, Circle, Eye, Image, Layers, LoaderCircle, Palette, Save, Shapes, Type } from 'lucide-react'
+import { newId, readImageAsset } from '../menu-data.js'
+import { DESIGN_EDITOR_PATH } from '../app-routes.js'
+import { brandIdentity } from './brand-model.js'
+import { BrandLogos, BrandMedia } from './BrandAssets.jsx'
+import { BrandComponents, BrandPalette, BrandTypography } from './BrandStylePanels.jsx'
+import BrandPreview from './BrandPreview.jsx'
 import './brand-identity.css'
 
-const fonts = Object.values(TEMPLATE_FONTS)
-const buttonStyles = [
-  { value: 'solid', label: 'Relleno' },
-  { value: 'outline', label: 'Contorno' },
-  { value: 'text', label: 'Texto' },
-  { value: 'pill', label: 'Redondeado' },
+const sections = [
+  { id: 'logos', name: 'Logotipos', title: 'Logotipos', icon: Shapes, description: 'Sube las versiones que utilizas sobre distintos fondos. Puedes arrastrar un archivo a cada espacio.' },
+  { id: 'palette', name: 'Colores', title: 'Paleta de colores', icon: Palette, description: 'Edita una muestra o arrástrala para ordenar la paleta de tu editor.' },
+  { id: 'typography', name: 'Tipografía', title: 'Sistema tipográfico', icon: Type, description: 'Elige qué fuente se utiliza en cada parte de la carta.' },
+  { id: 'components', name: 'Componentes', title: 'Estilos de componentes', icon: Layers, description: 'Ajusta las superficies, los contornos y los elementos de la carta.' },
+  { id: 'images', name: 'Multimedia', title: 'Biblioteca multimedia', icon: Image, description: 'Reutiliza estas imágenes en los diseños de tu restaurante.' },
 ]
 
-function BrandLogo({ logo, size }) {
-  return logo ? <img src={logo} alt="Logotipo de marca" /> : <BrandMark size={size} />
-}
+function useStudioBrand(data) {
+  const raw = data.designEditor?.brand
+  const { logo, color } = data.restaurant
+  const saved = useMemo(() => brandIdentity({ restaurant: { logo, color }, designEditor: { brand: raw } }), [raw, logo, color])
+  const [edits, setEdits] = useState({})
+  const [acknowledged, setAcknowledged] = useState(null)
+  const base = acknowledged?.before === saved ? acknowledged.brand : saved
+  const current = useRef(base)
+  current.current = base
+  const edit = useCallback((scope, action) => {
+    setEdits(previous => {
+      const value = previous[scope] ?? current.current[scope]
+      const next = action(value)
+      return next === value ? previous : { ...previous, [scope]: next }
+    })
+  }, [])
 
-function BrandSection({ id, title, description, children }) {
-  return (
-    <section className="brand-kit__section" aria-labelledby={id}>
-      <div className="brand-kit__section-title">
-        <h2 id={id}>{title}</h2>
-        {description && <p>{description}</p>}
-      </div>
-      <div className="brand-kit__section-body">{children}</div>
-    </section>
-  )
-}
-
-function BrandPreview({ brand, data, image }) {
-  const primary = brand.colors[0] || data.restaurant.color
-  const { variables } = resolveMenuTheme(data, undefined, { primary, secondary: brand.colors[1], font: brand.primaryFont }, { background: '#ffffff' })
-  const previewStyle = {
-    '--specimen-color': variables['--theme-primary'],
-    '--specimen-secondary': variables['--theme-secondary'],
-    '--specimen-on-color': variables['--theme-on-primary'],
-    '--specimen-heading': TEMPLATE_FONTS[brand.primaryFont]?.family,
-    '--specimen-body': TEMPLATE_FONTS[brand.secondaryFont]?.family,
-  }
-  return (
-    <aside className="brand-kit__preview" aria-labelledby="brand-preview-title">
-      <div className="brand-kit__preview-heading">
-        <h2 id="brand-preview-title">Vista previa</h2>
-        <p>Así se combinan tus recursos en una carta.</p>
-      </div>
-      <div className="brand-kit__specimen" style={previewStyle}>
-        {image && <img className="brand-kit__specimen-image" src={image.src} alt={image.name} />}
-        <div className="brand-kit__specimen-body">
-          <div className="brand-kit__specimen-logo"><BrandLogo logo={brand.logo} size={32} /></div>
-          <strong>{data.restaurant.name}</strong>
-          <p>Carta del restaurante</p>
-          <span className={`brand-kit__specimen-button brand-kit__specimen-button--${brand.buttonStyle}`} aria-hidden="true">
-            Ver carta <ArrowRight size={15} strokeWidth={1.75} />
-          </span>
-          {brand.colors.length > 0 && <div className="brand-kit__specimen-palette" aria-label="Paleta de marca">
-            {brand.colors.map((color, index) => <span key={index} style={{ backgroundColor: color }} title={color.toUpperCase()} />)}
-          </div>}
-        </div>
-      </div>
-    </aside>
-  )
-}
-
-export default function BrandIdentity({ data, save }) {
-  const [brand, setBrand] = useState(() => getBrand(data))
-  const [loading, setLoading] = useState('')
-  const [error, setError] = useState(null)
-  const [dragging, setDragging] = useState(false)
-  const [previewImageId, setPreviewImageId] = useState(null)
-  const logoInput = useRef(null)
-  const imagesInput = useRef(null)
-  const previewImage = brand.images.find(({ id }) => id === previewImageId) || brand.images[0]
-
-  function change(key, value) {
-    setBrand((current) => ({ ...current, [key]: value }))
+  function acknowledge(brand, submitted) {
+    setAcknowledged({ before: saved, brand })
+    setEdits(previous => Object.fromEntries(Object.entries(previous).filter(([scope, value]) => submitted[scope] !== value)))
   }
 
-  async function upload(files, type) {
-    if (!files.length || loading) return
-    setLoading(type)
-    setError(null)
-    try {
-      if (type === 'logo') {
-        change('logo', await readImage(files[0], { logo: true }))
-        toast.success('Logotipo preparado. Guarda los cambios para aplicarlo.')
-      } else {
-        const images = []
-        for (const file of files) images.push({ id: newId(), name: file.name, src: await readImage(file) })
-        setBrand((current) => ({ ...current, images: [...current.images, ...images] }))
-        toast.success('Imágenes añadidas. Guarda los cambios para aplicarlas.')
+  return { brand: { ...base, ...edits }, edits, edit, acknowledge }
+}
+
+function useStudioUploads(edit) {
+  const [uploads, setUploads] = useState({})
+  const active = useRef(new Set())
+  const upload = useCallback(async (files, slot) => {
+    if (!files.length || active.current.has(slot)) return
+    active.current.add(slot)
+    const images = slot === 'images'
+    const batch = images ? files : files.slice(0, 1)
+    const errors = []
+    const report = (done, working) => setUploads(current => ({ ...current, [slot]: { done, total: batch.length, working, errors: [...errors] } }))
+    report(0, true)
+    for (const [index, file] of batch.entries()) {
+      try {
+        const asset = {
+          ...await readImageAsset(file, images ? { maximum: 1440, thumbnailSize: 360 } : { maximum: 720 }),
+          id: newId(), name: file.name.slice(0, 120),
+        }
+        if (images) edit('images', current => [...current, asset])
+        else edit('logos', current => ({ ...current, [slot]: asset }))
+      } catch (error) {
+        errors.push(images ? `${file.name}: ${error.message}` : error.message)
       }
-    } catch (imageError) {
-      setError({ type, message: imageError.message })
-      toast.error(imageError.message)
+      report(index + 1, index + 1 < batch.length)
+    }
+    active.current.delete(slot)
+  }, [edit])
+
+  return { uploads, upload, uploading: Object.values(uploads).some(progress => progress.working) }
+}
+
+function SaveStatus({ pending, mode, stored }) {
+  const status = mode === 'saving' ? ['working', LoaderCircle, 'Guardando…']
+    : mode === 'applying' ? ['working', LoaderCircle, 'Aplicando al borrador…']
+      : mode === 'save-error' ? ['error', AlertCircle, 'Error al guardar']
+        : mode === 'apply-error' ? ['error', AlertCircle, 'Error al aplicar']
+          : pending ? ['pending', Circle, 'Cambios pendientes']
+            : mode === 'applied' ? ['saved', Check, 'Identidad aplicada al borrador']
+              : stored || mode === 'saved' ? ['saved', Check, 'Cambios guardados'] : ['ready', Circle, 'Sin cambios']
+  const [tone, Icon, label] = status
+  return <span className="bs-status" data-tone={tone} role="status">
+    <Icon size={15} className={tone === 'working' ? 'bs-spinner' : undefined} aria-hidden="true" />{label}
+  </span>
+}
+
+export default function BrandIdentity({ data, save, canApply, headingRef }) {
+  const [section, setSection] = useState('logos')
+  const [pane, setPane] = useState('configure')
+  const [status, setStatus] = useState({ mode: 'ready' })
+  const inFlight = useRef(false)
+  const tabs = useRef([])
+  const { brand, edits, edit, acknowledge } = useStudioBrand(data)
+  const { uploads, upload, uploading } = useStudioUploads(edit)
+  const { logos, palette, typography, components, images } = brand
+  const primary = palette.find(({ id }) => id === 'primary').color
+  const secondary = palette.find(({ id }) => id === 'secondary').color
+  const accent = palette.find(({ id }) => id === 'accent').color
+  const background = palette.find(({ id }) => id === 'background').color
+  const text = palette.find(({ id }) => id === 'text').color
+  const colors = useMemo(() => ({ primary, secondary, accent, background, text }), [primary, secondary, accent, background, text])
+  const activeSection = sections.find(item => item.id === section)
+  const pending = Object.keys(edits).length > 0
+  const hasSavedBrand = Boolean(data.designEditor?.brand || status.mode === 'saved' || status.mode === 'applied')
+  const busy = status.mode === 'saving' || status.mode === 'applying'
+
+  const onEdit = useCallback((scope, action) => {
+    setStatus(current => current.error || current.mode === 'applied' ? { mode: 'ready' } : current)
+    edit(scope, action)
+  }, [edit])
+
+  function moveTab(event, index) {
+    const offset = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? sections.length - 1
+      : offset ? (index + offset + sections.length) % sections.length : null
+    if (next === null) return
+    event.preventDefault()
+    setSection(sections[next].id)
+    tabs.current[next]?.focus()
+  }
+
+  async function commit(apply = false) {
+    if (inFlight.current || uploading || (apply ? !canApply || !hasSavedBrand || pending : !pending)) return
+    inFlight.current = true
+    setStatus({ mode: apply ? 'applying' : 'saving' })
+    try {
+      const applyIdentity = apply ? (await import('../graphic/graphic-model.js')).applySavedBrandToDraft : null
+      let written
+      await save(current => {
+        if (applyIdentity) return applyIdentity(current)
+        written = { ...current.designEditor?.brand, ...brandIdentity(current), ...edits }
+        return { ...current, designEditor: { ...current.designEditor, brand: written } }
+      }, apply ? 'Identidad aplicada al borrador.' : 'Identidad de marca guardada.', {
+        waitForCommit: true,
+        inlineFeedback: true,
+        failureMessage: apply ? 'No se pudo actualizar el borrador. Vuelve a intentarlo.' : 'No se pudo guardar la identidad. Vuelve a intentarlo.',
+      })
+      if (written) acknowledge(written, edits)
+      setStatus({ mode: apply ? 'applied' : 'saved' })
+    } catch (error) {
+      setStatus({ mode: apply ? 'apply-error' : 'save-error', error: error.message })
     } finally {
-      setLoading('')
+      inFlight.current = false
     }
   }
 
-  function chooseFiles(event, type) {
-    const files = Array.from(event.currentTarget.files)
-    event.currentTarget.value = ''
-    upload(files, type)
-  }
-
-  function submit(event) {
-    event.preventDefault()
-    if (loading) return
-    save((latest) => ({ ...latest, designEditor: { ...latest.designEditor, brand } }), 'Identidad de marca guardada.')
-  }
-
-  return (
-    <form className="brand-kit" onSubmit={submit}>
-      <div className="brand-kit__layout">
-        <div className="brand-kit__workspace">
-          <BrandSection id="brand-logo-title" title="Logotipo" description="Disponible en el editor de cartas.">
-            <div className="brand-kit__logo-row">
-              <div className="brand-kit__logo"><BrandLogo logo={brand.logo} size={38} /></div>
-              <div className="brand-kit__logo-controls">
-                <div className="brand-kit__actions">
-                  <input ref={logoInput} type="file" className="rp-sr-only" tabIndex={-1} aria-label="Archivo de logotipo de marca" accept="image/*" onChange={(event) => chooseFiles(event, 'logo')} />
-                  <button type="button" className="rp-button rp-secondary" disabled={Boolean(loading)} onClick={() => logoInput.current.click()}>
-                    <ImagePlus size={16} aria-hidden="true" /> {brand.logo ? 'Cambiar logotipo' : 'Subir logotipo'}
-                  </button>
-                  {brand.logo && <button type="button" className="rp-button rp-text-button" disabled={Boolean(loading)} onClick={() => change('logo', null)}>Quitar</button>}
-                </div>
-                {loading === 'logo' && <p role="status">Preparando el logotipo…</p>}
-                {error?.type === 'logo' && <p role="alert" className="rp-field-error">{error.message}</p>}
-              </div>
-            </div>
-          </BrandSection>
-
-          <BrandSection id="brand-palette-title" title="Paleta de colores" description="El primer color es el acento de la vista previa.">
-            {brand.colors.length > 0 && <div className="brand-kit__swatches">
-              {brand.colors.map((color, index) => (
-                <div className="brand-kit__swatch" key={index}>
-                  <label>
-                    <input type="color" aria-label={`Color de marca ${index + 1}`} value={color}
-                      onChange={(event) => change('colors', brand.colors.map((item, i) => i === index ? event.target.value : item))} />
-                    <span aria-hidden="true">{color.toUpperCase()}</span>
-                  </label>
-                  <button type="button" className="rp-icon-button" aria-label={`Quitar color ${index + 1}`}
-                    onClick={() => change('colors', brand.colors.filter((_, i) => i !== index))}><Trash2 size={15} aria-hidden="true" /></button>
-                </div>
-              ))}
-            </div>}
-            <button type="button" className="rp-button rp-secondary" onClick={() => change('colors', [...brand.colors, data.restaurant.color || '#15875c'])}>
-              <Plus size={16} aria-hidden="true" /> Agregar color
-            </button>
-          </BrandSection>
-
-          <BrandSection id="brand-type-title" title="Tipografías">
-            <div className="brand-kit__type">
-              <label className="rp-field">
-                <span>Títulos</span>
-                <span className="brand-kit__select">
-                  <select value={brand.primaryFont} onChange={(event) => change('primaryFont', event.target.value)}>
-                    {fonts.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-                  </select>
-                  <ChevronDown size={15} aria-hidden="true" />
-                </span>
-              </label>
-              <label className="rp-field">
-                <span>Texto</span>
-                <span className="brand-kit__select">
-                  <select value={brand.secondaryFont} onChange={(event) => change('secondaryFont', event.target.value)}>
-                    {fonts.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-                  </select>
-                  <ChevronDown size={15} aria-hidden="true" />
-                </span>
-              </label>
-            </div>
-          </BrandSection>
-
-          <BrandSection id="brand-button-title" title="Estilos de componentes">
-            <fieldset className="brand-kit__components">
-              <legend>Botones de la carta</legend>
-              <div className="brand-kit__buttons">
-                {buttonStyles.map(({ value, label }) => <label key={value} className="brand-kit__button-choice">
-                  <input className="rp-sr-only" name="brand-button-style" type="radio" value={value} checked={brand.buttonStyle === value}
-                    onChange={() => change('buttonStyle', value)} />
-                  <span className={`brand-kit__button-sample brand-kit__button-sample--${value}`} aria-hidden="true">Aa</span>
-                  <span>{label}</span>
-                </label>)}
-              </div>
-            </fieldset>
-          </BrandSection>
-
-          <BrandSection id="brand-images-title" title="Imágenes corporativas"
-            description={brand.images.length ? 'Selecciona una imagen para previsualizarla.' : 'Reutiliza tus imágenes en el editor.'}>
-            <input ref={imagesInput} type="file" className="rp-sr-only" tabIndex={-1} aria-label="Archivos de imágenes corporativas" accept="image/*" multiple onChange={(event) => chooseFiles(event, 'images')} />
-            {brand.images.length > 0 && <div className="brand-kit__images">
-              {brand.images.map((asset) => <figure key={asset.id} data-previewing={asset.id === previewImage?.id}>
-                <button type="button" className="brand-kit__image-preview" aria-label={`Previsualizar ${asset.name}`}
-                  aria-pressed={asset.id === previewImage?.id} onClick={() => setPreviewImageId(asset.id)}>
-                  <img src={asset.src} alt="" loading="lazy" />
-                  {asset.id === previewImage?.id && <span><Check size={13} aria-hidden="true" /> En vista previa</span>}
-                </button>
-                <figcaption><span title={asset.name}>{asset.name}</span><button type="button" className="rp-icon-button" aria-label={`Quitar ${asset.name}`}
-                  onClick={() => change('images', brand.images.filter(({ id }) => id !== asset.id))}><Trash2 size={15} aria-hidden="true" /></button></figcaption>
-              </figure>)}
-            </div>}
-            <div className={`brand-kit__drop${dragging ? ' brand-kit__drop--active' : ''}`}
-              onDragOver={(event) => { event.preventDefault(); setDragging(true) }}
-              onDragLeave={(event) => {
-                if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragging(false)
-              }}
-              onDrop={(event) => { event.preventDefault(); setDragging(false); upload(Array.from(event.dataTransfer.files), 'images') }}>
-              <UploadCloud size={22} aria-hidden="true" />
-              <p>Arrastra fotos aquí</p>
-              <button type="button" className="rp-button rp-secondary" disabled={Boolean(loading)} onClick={() => imagesInput.current.click()}>Subir imágenes</button>
-            </div>
-            {loading === 'images' && <p role="status" className="brand-kit__upload-feedback">Preparando las imágenes…</p>}
-            {error?.type === 'images' && <p role="alert" className="rp-field-error brand-kit__upload-feedback">{error.message}</p>}
-          </BrandSection>
-          <div className="brand-kit__footer">
-            <button className="rp-button rp-primary" type="submit" disabled={Boolean(loading)}><Check size={17} aria-hidden="true" /> Guardar identidad</button>
-          </div>
+  return <div className="brand-studio">
+    <header className="admin-page-header bs-header">
+      <div><h1 ref={headingRef} tabIndex={-1}>Identidad de marca</h1><p>Prepara los recursos y estilos que usarás en tus cartas.</p></div>
+      <div className="bs-header-actions">
+        <SaveStatus pending={pending} mode={status.mode} stored={hasSavedBrand} />
+        <div className="bs-save-buttons">
+          {canApply && <button type="button" className="rp-button rp-secondary" disabled={busy || uploading || pending || !hasSavedBrand}
+            onClick={() => commit(true)} title={pending || !hasSavedBrand ? 'Guarda la identidad para aplicarla al borrador' : 'Aplicar la identidad guardada al borrador'}>
+            <Layers size={16} aria-hidden="true" /> Aplicar al borrador
+          </button>}
+          <button type="button" className="rp-button rp-primary" disabled={busy || uploading || !pending} onClick={() => commit()}>
+            <Save size={16} aria-hidden="true" /> Guardar identidad
+          </button>
         </div>
-        <BrandPreview data={data} brand={brand} image={previewImage} />
       </div>
-    </form>
-  )
+    </header>
+    {status.error && <p role="alert" className="bs-save-error"><AlertCircle size={17} aria-hidden="true" />{status.error}</p>}
+    {status.mode === 'applied' && <div className="bs-applied"><span>Revisa el diseño y publícalo desde el editor cuando esté listo.</span>
+      <a href={DESIGN_EDITOR_PATH}>Abrir editor <ArrowUpRight size={15} aria-hidden="true" /></a>
+    </div>}
+
+    <div className="bs-mobile-panes" role="group" aria-label="Área del estudio">
+      <button type="button" className="bs-chip" aria-pressed={pane === 'configure'} onClick={() => setPane('configure')}><Layers size={16} aria-hidden="true" /> Recursos de marca</button>
+      <button type="button" className="bs-chip" aria-pressed={pane === 'preview'} onClick={() => setPane('preview')}><Eye size={16} aria-hidden="true" /> Vista previa</button>
+    </div>
+    <div className="bs-layout" data-pane={pane}>
+      <div className="bs-configure">
+        <div className="bs-tabs" role="tablist" aria-label="Recursos de identidad">
+          {sections.map(({ id, name, icon: Icon }, index) => <button ref={button => { tabs.current[index] = button }} type="button" role="tab" key={id} id={`bs-tab-${id}`}
+            aria-selected={section === id} aria-controls={`bs-panel-${id}`} tabIndex={section === id ? 0 : -1}
+            onKeyDown={event => moveTab(event, index)} onClick={() => setSection(id)}>
+            <Icon size={16} strokeWidth={1.75} aria-hidden="true" />{name}
+          </button>)}
+        </div>
+        <section className="bs-section" role="tabpanel" id={`bs-panel-${section}`} aria-labelledby={`bs-tab-${section}`}>
+          <div className="bs-section-title"><h2>{activeSection.title}</h2><p>{activeSection.description}</p></div>
+          {section === 'logos' && <BrandLogos logos={logos} uploads={uploads} upload={upload} onEdit={onEdit} />}
+          {section === 'palette' && <BrandPalette palette={palette} onEdit={onEdit} />}
+          {section === 'typography' && <BrandTypography typography={typography} onEdit={onEdit} />}
+          {section === 'components' && <BrandComponents components={components} onEdit={onEdit} />}
+          {section === 'images' && <BrandMedia images={images} uploads={uploads} upload={upload} onEdit={onEdit} />}
+        </section>
+      </div>
+      <BrandPreview restaurant={data.restaurant.name} dishes={data.dishes} categories={data.categories}
+        logos={logos} colors={colors} typography={typography} components={components} />
+    </div>
+  </div>
 }

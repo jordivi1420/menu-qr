@@ -1,9 +1,10 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { Check, ChevronDown, ImagePlus, Search, X } from 'lucide-react';
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
+import { Check, ChevronDown, ImagePlus, Palette, Search, X } from 'lucide-react';
 import { FONTS } from './graphic-fonts.js';
 import { readGraphicImage } from './graphic-media.js';
 
 export const labelOptions = (pairs) => pairs.map(([value, label]) => ({ value, label }));
+export const GraphicBrandPaletteContext = createContext([]);
 
 export function IconAction({ label, icon: Icon, className = '', size = 17, ...props }) {
   return <button type="button" className={`ge-icon ${className}`} aria-label={label} title={label} {...props}><Icon size={size} strokeWidth={1.8} aria-hidden="true" /></button>;
@@ -50,8 +51,32 @@ export function SelectField({ label, value, change, options, inline = false }) {
 
 export function ColorField({ label, value, change, fallback = '#36302d', compact = false }) {
   const color = /^#[a-f0-9]{6}$/i.test(value || '') ? value : fallback;
-  if (compact) return <label className="ge-compact-color" title={label}><span className="ge-sr-only">{label}</span><input type="color" value={color} onChange={(event) => change(event.target.value)} /></label>;
-  return <Field label={label}>{(id) => <span className="ge-color"><input id={id} type="color" value={color} onChange={(event) => change(event.target.value)} /><small aria-hidden="true">{color.toUpperCase()}</small></span>}</Field>;
+  const palette = useContext(GraphicBrandPaletteContext);
+  const popoverId = useId();
+  const popover = useRef(null);
+  function positionPalette(event) {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const width = Math.min(222, window.innerWidth - 16);
+    Object.assign(popover.current.style, {
+      width: `${width}px`,
+      left: `${Math.max(8, Math.min(bounds.left, window.innerWidth - width - 8))}px`,
+      top: bounds.bottom + 220 > window.innerHeight ? 'auto' : `${bounds.bottom + 6}px`,
+      bottom: bounds.bottom + 220 > window.innerHeight ? `${window.innerHeight - bounds.top + 6}px` : 'auto',
+    });
+  }
+  const picker = palette.length > 0 && <>
+    <button type="button" className="ge-icon ge-brand-palette-trigger" aria-label={`Colores de marca para ${label.toLowerCase()}`}
+      title="Colores de marca" popoverTarget={popoverId} onClick={positionPalette}><Palette size={15} aria-hidden="true" /></button>
+    <span className="ge-brand-palette" id={popoverId} ref={popover} popover="auto" aria-label="Colores de marca">
+      <strong>Colores de marca</strong><span>
+        {palette.map(swatch => <button key={swatch.id} type="button" style={{ backgroundColor: swatch.color }}
+          title={`${swatch.name} · ${swatch.color.toUpperCase()}`} aria-label={`Usar ${swatch.name} ${swatch.color.toUpperCase()}`}
+          onClick={() => { change(swatch.color); popover.current.hidePopover() }} />)}
+      </span>
+    </span>
+  </>;
+  if (compact) return <span className="ge-brand-color-control"><label className="ge-compact-color" title={label}><span className="ge-sr-only">{label}</span><input type="color" value={color} onChange={(event) => change(event.target.value)} /></label>{picker}</span>;
+  return <Field label={label}>{(id) => <span className="ge-brand-color-control"><span className="ge-color"><input id={id} type="color" value={color} onChange={(event) => change(event.target.value)} /><small aria-hidden="true">{color.toUpperCase()}</small></span>{picker}</span>}</Field>;
 }
 
 export function RangeField({ label, value, change, min = 0, max = 100, step = 1, pretty = (number) => number }) {

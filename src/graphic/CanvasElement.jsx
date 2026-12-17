@@ -1,20 +1,22 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { productEventDetails, useVideoAnalytics } from '../analytics/PublicMenuAnalytics.jsx'
 import { ChefHat, Coffee, Croissant, Fish, Flame, ImageOff, Leaf, MapPin, Martini, Pizza, Play, Sparkles, Utensils } from 'lucide-react'
-import { formatPrice, formatProductPrice, productVideoSource, videoSource } from '../menu-data.js'
-import { getProductPhoto, getProductPricing } from '../product-model.js'
+import { formatPrice, productVideoSource, videoSource } from '../menu-data.js'
 import { DishAction, SoldOutStamp } from '../MenuInteraction.jsx'
 import { BrandMark } from '../shared.jsx'
+import BrandAssetImage from '../design/BrandAssetImage.jsx'
 import { publicLink } from '../design/block-registry.js'
 import UploadedProductVideo from '../templates/UploadedProductVideo.jsx'
 import { graphicCatalogueLayout } from './graphic-catalogue-layout.js'
-import { cataloguePartOffset, cataloguePartText, graphicCataloguePart } from './graphic-catalogue-parts.js'
+import { cataloguePartText, graphicCataloguePart, graphicCatalogueProduct, graphicCatalogueSections } from './graphic-catalogue-parts.js'
 import { pdfInkAppearance } from './pdf-import-layout.js'
 import { graphicBinding } from './graphic-model.js'
 import { graphicFont } from './graphic-fonts.js'
+import { cataloguePartAttributes } from './graphic-part-attributes.js'
 import { safeGraphicImage } from './graphic-media.js'
 import './canvas-element.css'
 import './graphic-catalogue-layout.css'
+import './graphic-brand.css'
 
 const icons = { coffee: Coffee, pizza: Pizza, fish: Fish, martini: Martini, leaf: Leaf, flame: Flame, croissant: Croissant, utensils: Utensils, 'map-pin': MapPin, 'chef-hat': ChefHat, sparkles: Sparkles }
 const priceFields = new Set(['price', 'variantPrice', 'promoPrice'])
@@ -159,7 +161,8 @@ function filterImage(style) {
 
 function GraphicImage({ object, value, editing }) {
   const { style = {}, props = {} } = object
-  const src = safeGraphicImage(value)
+  const deferred = typeof value === 'string' && value.startsWith('cv-storage:')
+  const src = deferred ? value : safeGraphicImage(value)
   const logo = props.logo || (object.binding?.kind === 'restaurant' && object.binding.field === 'logo')
   const fit = style.objectFit || props.fit || (logo ? 'contain' : 'cover')
   const zoom = Math.max(1, Number(style.cropZoom) || 1)
@@ -181,7 +184,8 @@ function GraphicImage({ object, value, editing }) {
         aria-label={props.alt || undefined} aria-hidden={props.alt ? undefined : true}
         style={{ ...transform, backgroundColor: tint, maskImage: `url(${JSON.stringify(src)})`,
           maskSize: fit === 'fill' ? '100% 100%' : fit, maskPosition: position }} />
-        : src ? <img src={src} alt={props.alt || ''} draggable="false" decoding="async"
+        : deferred ? <BrandAssetImage src={src} alt={props.alt || ''} draggable="false" style={{ ...transform, objectFit: fit, objectPosition: position }} />
+          : src ? <img src={src} alt={props.alt || ''} draggable="false" decoding="async"
           style={{ ...transform, objectFit: fit, objectPosition: position }} />
           : logo ? <BrandMark size={Math.min(object.width, object.height) * .82} /> : <ImageOff size={24} />}
     </span>
@@ -276,7 +280,24 @@ function GraphicPattern({ object }) {
 function GraphicCatalog({ object, data, interactive, onDishOpen, editable, selectedPart, textEditor }) {
   const props = object.props || {}
   const style = canvasTextStyle(object.style || {})
-  const basicStyle = { ...style, '--menu-sold-out-font': style.fontFamily, '--menu-sold-out-ink': style.color }
+  const brand = data.graphicBrand
+  const components = brand?.components
+  const brandProps = components && {
+    'data-graphic-brand-card': components.card, 'data-graphic-brand-divider': components.divider,
+    'data-graphic-brand-price': components.price, 'data-graphic-brand-label': components.label,
+    'data-graphic-brand-stock': components.availability, 'data-graphic-brand-button': components.button,
+  }
+  const brandStyle = components && {
+    '--gb-radius': `${components.radius}px`, '--gb-border': `${components.borderWidth}px`,
+    ...Object.fromEntries(['subtitle', 'description', 'price', 'body'].flatMap(role => {
+      const type = brand.typography[role]
+      return [
+        [`--gb-${role}-font`, graphicFont(type.font)], [`--gb-${role}-weight`, type.weight],
+        [`--gb-${role}-leading`, type.leading],
+      ]
+    })),
+  }
+  const basicStyle = { ...style, ...brandStyle, '--menu-sold-out-font': style.fontFamily, '--menu-sold-out-ink': style.color }
   const columns = { gridTemplateColumns: `repeat(${Math.min(4, Math.max(1, Number(props.columns) || 1))}, minmax(0, 1fr))` }
   const layout = graphicCatalogueLayout(object)
 
@@ -284,80 +305,73 @@ function GraphicCatalog({ object, data, interactive, onDishOpen, editable, selec
     return textEditor?.key === graphicCataloguePart(kind, id) ? textEditor.content : content
   }
 
-  function part(kind, id, label) {
-    const key = graphicCataloguePart(kind, id)
-    const { x, y } = cataloguePartOffset(object, key)
-    if (!editable && !x && !y) return undefined
-    return {
-      'data-graphic-catalog-position': true,
-      'data-graphic-catalog-part': editable ? key : undefined,
-      'data-graphic-catalog-part-label': editable ? label : undefined,
-      'data-graphic-catalog-selected': editable && key === selectedPart || undefined,
-      style: { '--catalog-part-x': `${x}px`, '--catalog-part-y': `${y}px` },
-    }
+  function part(kind, id, name) {
+    return cataloguePartAttributes(object, kind, id, name, editable, selectedPart)
   }
 
   function rows(products) {
     return products.map(dish => {
-      const pricing = getProductPricing(dish, data.dishes)
-      const photo = safeGraphicImage(getProductPhoto(dish, pricing))
-      const price = props.showPrices !== false ? formatProductPrice(dish, data.dishes) : ''
+      const { pricing, photo, price, description, showPhoto, showDescription, showOriginalPrice, showAvailability } =
+        graphicCatalogueProduct(object, dish, data.dishes, layout, brand)
       const name = cataloguePartText(object, graphicCataloguePart('name', dish.id), dish.name)
-      const description = cataloguePartText(object, graphicCataloguePart('description', dish.id), dish.description)
       const from = layout && price.startsWith('Desde ')
+      const amount = from ? <><small>Desde</small><span>{price.slice(6)}</span></> : price
+      const Photo = photo.startsWith('cv-storage:') ? BrandAssetImage : 'img'
       return <div className="graph-catalog-row" key={dish.id} data-menu-dish={interactive ? dish.id : undefined}
         {...part('row', dish.id, dish.name)}
         data-menu-reveal={interactive ? 'dish' : undefined} data-analytics-category={interactive ? dish.categoryId : undefined}>
-        {props.showPhotos !== false && photo && <img src={photo} alt="" loading="lazy" draggable={editable ? false : undefined}
-          {...part('photo', dish.id, `Foto de ${dish.name}`)} />}
+        {showPhoto && <Photo src={photo} alt="" loading="lazy" draggable={editable ? false : undefined}
+          {...part('photo', dish.id, dish.name)} />}
         <div className="graph-catalog-row__copy">
-          {interactive ? <DishAction {...part('name', dish.id, `Nombre de ${dish.name}`)} dish={{ ...dish, photo }}
+          {interactive ? <DishAction {...part('name', dish.id, dish.name)} dish={{ ...dish, photo }}
             photos={props.showPhotos !== false} soldOut={!pricing.available} open={onDishOpen}>{name}</DishAction>
-            : <strong {...part('name', dish.id, `Nombre de ${dish.name}`)}>{text('name', dish.id, name)}</strong>}
-          {props.showDescriptions !== false && description && <p {...part('description', dish.id, `Descripción de ${dish.name}`)}>
+            : <strong {...part('name', dish.id, dish.name)}>{text('name', dish.id, name)}</strong>}
+          {showDescription && <p {...part('description', dish.id, dish.name)}>
             {text('description', dish.id, description)}
           </p>}
         </div>
-        {price && <span className="graph-catalog-row__price" {...part('price', dish.id, `Precio de ${dish.name}`)}>
-          {text('price', dish.id, from ? <><small>Desde</small><span>{price.slice(6)}</span></> : price)}
-          {layout && price && pricing.active !== false && pricing.originalPrice > pricing.price && <del>{formatPrice(pricing.originalPrice)}</del>}
+        {price && <span className="graph-catalog-row__price">
+          <span className="graph-catalog-row__amount" {...part('price', dish.id, dish.name)}>
+            {text('price', dish.id, brand ? <span className="graph-brand-amount">{amount}</span> : amount)}
+          </span>
+          {showOriginalPrice && <del {...part('original-price', dish.id, dish.name)}>{formatPrice(pricing.originalPrice)}</del>}
+          {showAvailability && <span className="graph-brand-stock" {...part('availability', dish.id, dish.name)}>Disponible</span>}
         </span>}
-        {!pricing.available && <SoldOutStamp inkProps={part('sold-out', dish.id, `Sello de agotado de ${dish.name}`)} />}
+        {!pricing.available && <SoldOutStamp inkProps={part('sold-out', dish.id, dish.name)} />}
       </div>
     })
   }
 
+  const populated = graphicCatalogueSections(object, data)
   if (props.categoryId) {
-    const products = data.dishes.filter(({ categoryId }) => categoryId === props.categoryId)
-    return <div className="graph-element__catalog" style={{ ...basicStyle, ...columns }}>
+    const { products } = populated[0]
+    return <div className="graph-element__catalog" {...brandProps} style={{ ...basicStyle, ...columns }}>
       {products.length ? rows(products) : <span>La carta aún no tiene platos.</span>}
     </div>
   }
 
-  const sections = new Map(data.categories.map(({ id, name }) => [id, { name, products: [] }]))
-  const other = { name: 'Otros productos', products: [] }
-  for (const dish of data.dishes) (sections.get(dish.categoryId) || other).products.push(dish)
-  if (other.products.length) sections.set(null, other)
-  const populated = [...sections].filter(([, { products }]) => products.length)
   if (object.style?.effect === 'category-label') {
-    return <span className="graph-catalog-cover-label" style={style}>{populated[0]?.[1].name || 'Carta'}</span>
+    const { id, name } = populated[0] || {}
+    const label = cataloguePartText(object, graphicCataloguePart('cover-label', id), name)
+    const position = part('cover-label', id, name)
+    return <span className="graph-catalog-cover-label" {...position} style={{ ...style, ...position?.style }}>{text('cover-label', id, label)}</span>
   }
 
-  function section([id, { name, products }]) {
+  function section({ id, name, products }) {
     const heading = cataloguePartText(object, graphicCataloguePart('heading', id), name)
     return <section aria-label={heading} data-menu-category={id || undefined} key={id ? `category-${id}` : 'unassigned'} {...part('section', id, name)}>
       <h2 className="graph-catalog-category" data-menu-reveal={interactive ? 'category' : undefined}
-        {...part('heading', id, `Título de ${name}`)}>{text('heading', id, heading)}</h2>
+        {...part('heading', id, name)}>{text('heading', id, heading)}</h2>
       <div className="graph-catalog-grid" style={columns}>{rows(products)}</div>
     </section>
   }
 
   if (layout) {
-    const sides = layout === 'plantain-split' && populated.filter(([, { name }]) => /^(acompa[ñn]amientos?|guarniciones?|extras?)(\s|$)/i.test(name.trim()))
+    const sides = layout === 'plantain-split' && populated.filter(({ name }) => /^(acompa[ñn]amientos?|guarniciones?|extras?)(\s|$)/i.test(name.trim()))
     const split = sides && sides.length > 0 && sides.length < populated.length
     const palette = object.style
-    return <div className="graph-element__catalog graph-element__catalog--designed" data-graphic-catalog-flow style={{
-      ...style, fontFamily: '"DM Sans Variable", sans-serif', '--graphic-catalog-display': style.fontFamily,
+    return <div className="graph-element__catalog graph-element__catalog--designed" data-graphic-catalog-flow {...brandProps} style={{
+      ...style, ...brandStyle, fontFamily: '"DM Sans Variable", sans-serif', '--graphic-catalog-display': style.fontFamily,
       '--graphic-catalog-category': palette.effectColor || style.color,
       '--graphic-catalog-accent': palette.fill || style.color, '--graphic-catalog-paper': palette.background || '#fff8e7',
       '--graphic-catalog-line': palette.borderColor || style.color,
@@ -366,13 +380,13 @@ function GraphicCatalog({ object, data, interactive, onDishOpen, editable, selec
         {split ? <><div>{populated.filter(entry => !sides.includes(entry)).map(section)}</div><div>{sides.map(section)}</div></> : populated.map(section)}
         {!populated.length && <p>La carta aún no tiene platos.</p>}
       </div>
-      {!!populated.length && <p className="graph-catalog-currency" {...part('currency', '', 'Nota sobre la moneda')}>
+      {!!populated.length && <p className="graph-catalog-currency" {...part('currency')}>
         {text('currency', '', cataloguePartText(object, 'currency:'))}
       </p>}
     </div>
   }
 
-  return <div className="graph-element__catalog" style={basicStyle}>
+  return <div className="graph-element__catalog" {...brandProps} style={basicStyle}>
     {populated.map(section)}
     {!data.dishes.length && <span>La carta aún no tiene platos.</span>}
   </div>

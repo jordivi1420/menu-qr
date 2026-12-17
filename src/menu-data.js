@@ -139,6 +139,11 @@ export function productVideoSource(dish) {
 }
 
 export async function readImage(file, { logo = false } = {}) {
+  const { src } = await readImageAsset(file, { maximum: logo ? 360 : 960 })
+  return src
+}
+
+export async function readImageAsset(file, { maximum = 960, thumbnailSize } = {}) {
   if (!file || !/^image\/(png|jpeg|webp|gif|bmp|avif)$/i.test(file.type)) {
     throw new Error('Elige una imagen JPG, PNG, WebP, GIF, BMP o AVIF.')
   }
@@ -149,14 +154,17 @@ export async function readImage(file, { logo = false } = {}) {
   try {
     image.src = source
     await image.decode()
-    const maximum = logo ? 360 : 960
-    const scale = Math.min(1, maximum / Math.max(image.naturalWidth, image.naturalHeight))
+    const { naturalWidth: width, naturalHeight: height } = image
     const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
-    const context = canvas.getContext('2d')
-    context.drawImage(image, 0, 0, canvas.width, canvas.height)
-    return canvas.toDataURL('image/webp', 0.82)
+    function encode(limit, quality) {
+      const scale = Math.min(1, limit / Math.max(width, height))
+      canvas.width = Math.max(1, Math.round(width * scale))
+      canvas.height = Math.max(1, Math.round(height * scale))
+      canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height)
+      return canvas.toDataURL('image/webp', quality)
+    }
+    return { src: encode(maximum, .82), ...(thumbnailSize && { thumbnail: encode(thumbnailSize, .73) }),
+      width, height, bytes: file.size, format: file.type.split('/')[1].replace('jpeg', 'jpg').toUpperCase() }
   } catch {
     throw new Error('No se pudo abrir la imagen. Prueba con otro archivo.')
   } finally {

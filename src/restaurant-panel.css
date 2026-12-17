@@ -118,13 +118,13 @@ body:has(.admin-context-drawer[open]) { overflow: hidden; }
 .admin-metric > span:last-child { color: var(--admin-muted); font-size: .75rem; font-weight: 620; line-height: 1.32; overflow-wrap: anywhere; }
 .admin-overview-grid { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(245px, 1fr); align-items: stretch; gap: 17px; }
 .admin-digital-grid { grid-template-columns: minmax(245px, 1fr) minmax(0, 1.9fr); }
-.admin-menu-card, .admin-qr-card, .admin-restaurant-preview { min-width: 0; overflow: hidden; border: 1px solid var(--admin-line); border-radius: var(--admin-radius); background: var(--admin-surface); }
+.admin-menu-card, .admin-qr-card { min-width: 0; overflow: hidden; border: 1px solid var(--admin-line); border-radius: var(--admin-radius); background: var(--admin-surface); }
 .admin-menu-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, 45%); min-height: 346px; }
 .admin-menu-card-copy { display: flex; min-width: 0; flex-direction: column; align-items: start; padding: 20px; }
 .admin-status { display: inline-flex; min-height: 24px; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; font-size: .72rem; font-weight: 750; }
 .admin-live { background: var(--admin-success-soft); color: var(--admin-success); }
 .admin-live > span:first-child { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #16805a; }
-.admin-menu-card h2, .admin-qr-card h2, .admin-form-intro h2, .admin-restaurant-preview h2 { color: var(--admin-ink); font-size: 1.13rem; font-weight: 770; line-height: 1.2; letter-spacing: -.016em; }
+.admin-menu-card h2, .admin-qr-card h2 { color: var(--admin-ink); font-size: 1.13rem; font-weight: 770; line-height: 1.2; letter-spacing: -.016em; }
 .admin-menu-card h2 { margin-top: 11px; font-size: 1.54rem; line-height: 1.13; letter-spacing: -.031em; }
 .admin-menu-card h2:first-child { margin-top: 0; }
 .admin-menu-preview-info { margin-top: 8px; color: var(--admin-muted); font-size: .875rem; }
@@ -149,7 +149,7 @@ body:has(.admin-context-drawer[open]) { overflow: hidden; }
 .admin-preview-open { position: absolute; top: 12px; right: 12px; display: grid; width: 34px; height: 34px; place-items: center; border: 1px solid var(--admin-line-strong); border-radius: 8px; background: var(--admin-surface); color: var(--admin-accent-strong); }
 .admin-qr-card { display: flex; flex-direction: column; padding: 18px; }
 .admin-qr-card header { display: flex; justify-content: space-between; align-items: start; gap: 7px; }
-.admin-qr-card header p, .admin-form-intro p { margin-top: 5px; color: var(--admin-muted); font-size: .85rem; line-height: 1.4; }
+.admin-qr-card header p { margin-top: 5px; color: var(--admin-muted); font-size: .85rem; line-height: 1.4; }
 .admin-qr-preview { display: grid; min-height: 165px; flex: 1; align-items: center; justify-items: center; margin-block: 12px; border: 1px solid var(--admin-line); border-radius: 8px; background: var(--admin-bg); }
 .admin-qr-preview img { width: min(100%, 154px); height: auto; mix-blend-mode: multiply; }
 .admin-qr-preview > span { padding: 10px; color: var(--admin-muted); font-size: .85rem; text-align: center; }
@@ -173,13 +173,6 @@ body:has(.admin-context-drawer[open]) { overflow: hidden; }
 .admin-category-grip:active { cursor: grabbing; }
 .admin-categories-table .dt-row[data-category-target] { background: var(--admin-accent-soft); }
 .admin-category-form { max-width: 700px; }
-.admin-restaurant-layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(245px, 1fr); align-items: start; gap: 16px; }
-.admin-restaurant-preview { padding: 16px; }
-.admin-restaurant-specimen { display: grid; min-height: 135px; justify-items: center; align-content: center; gap: 8px; padding: 12px; margin-top: 12px; border-radius: 10px; background: var(--admin-bg); text-align: center; }
-.admin-restaurant-mark { display: grid; width: 53px; height: 53px; place-items: center; overflow: hidden; border-radius: 10px; background: var(--demo-restaurant-color); color: white; }
-.admin-restaurant-mark img { width: 100%; height: 100%; object-fit: contain; background: white; }
-.admin-restaurant-specimen strong { font-size: 1.08rem; font-weight: 770; overflow-wrap: anywhere; }
-.admin-restaurant-specimen-rule { width: 31px; height: 2px; background: var(--demo-restaurant-color); }
 
 .admin-context { position: sticky; top: 78px; align-self: start; max-height: calc(100dvh - 98px); min-width: 0; overflow: auto; border: 1px solid var(--admin-line); border-radius: var(--admin-radius); background: var(--admin-surface); }
 .admin-context-head { position: sticky; z-index: 2; top: 0; display: flex; min-height: 50px; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 6px 12px; border-bottom: 1px solid var(--admin-line); background: var(--admin-surface); }
@@ -228,7 +221,6 @@ body:has(.admin-context-drawer[open]) { overflow: hidden; }
 @media (max-width: 1170px) {
   .admin-content { padding-inline: 24px; }
   .admin-overview-grid { grid-template-columns: minmax(0, 1fr); }
-  .admin-restaurant-layout { grid-template-columns: minmax(0, 1.35fr) minmax(190px, 1fr); }
   .admin-qr-card { padding: 17px; }
 }
 
@@ -258,7 +250,6 @@ body:has(.admin-context-drawer[open]) { overflow: hidden; }
   .admin-menu-preview-link { min-height: 220px; }
   .admin-preview-frame { height: 195px; }
   .admin-qr-actions { gap: 5px; }
-  .admin-restaurant-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .rp-form { padding: 15px; gap: 13px; }
 }
 /* The wizard and its page heading share one centered content column. */

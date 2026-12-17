@@ -1,0 +1,47 @@
+[data-graphic-brand-card] .graph-catalog-category,
+[data-graphic-brand-card] .graph-catalog-row__copy > :is(button, strong) {
+  font-family: var(--gb-subtitle-font);
+  font-weight: var(--gb-subtitle-weight);
+  line-height: var(--gb-subtitle-leading);
+}
+[data-graphic-brand-card] .graph-catalog-row__copy p {
+  font-family: var(--gb-description-font);
+  font-weight: var(--gb-description-weight);
+  line-height: var(--gb-description-leading);
+}
+[data-graphic-brand-card] .graph-catalog-row__price {
+  font-family: var(--gb-price-font);
+  font-weight: var(--gb-price-weight);
+  line-height: var(--gb-price-leading);
+}
+[data-graphic-brand-card] .graph-catalog-row img { border-radius: var(--gb-radius); }
+[data-graphic-brand-card='filled'] .graph-catalog-row {
+  padding-inline: 7px;
+  border-radius: var(--gb-radius);
+  background-color: color-mix(in srgb, currentColor 6%, transparent);
+}
+[data-graphic-brand-card='outline'] .graph-catalog-row {
+  padding-inline: 7px;
+  border: var(--gb-border) solid color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: var(--gb-radius);
+}
+[data-graphic-brand-divider='solid'] .graph-catalog-row { border-bottom-style: solid; }
+[data-graphic-brand-divider='dashed'] .graph-catalog-row { border-bottom-style: dashed; }
+[data-graphic-brand-divider='none']:not([data-graphic-brand-card='outline']) .graph-catalog-row { border-bottom-color: transparent; }
+[data-graphic-brand-price='pill'] .graph-brand-amount {
+  padding: .1em .4em;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+[data-graphic-brand-price='underline'] .graph-catalog-row__price { text-decoration: underline; text-underline-offset: .2em; }
+[data-graphic-brand-label='outline'] .graph-catalog-category { outline: var(--gb-border) solid color-mix(in srgb, currentColor 50%, transparent); outline-offset: -1px; border-radius: var(--gb-radius); padding-inline: .35em; }
+[data-graphic-brand-label='tint'] .graph-catalog-category { box-shadow: inset 0 0 0 100px color-mix(in srgb, currentColor 7%, transparent); border-radius: var(--gb-radius); padding-inline: .35em; }
+[data-graphic-brand-button='outline'] .graph-catalog-row__copy > button { border: var(--gb-border) solid currentColor; border-radius: var(--gb-radius); padding-inline: .25em; }
+[data-graphic-brand-button='pill'] .graph-catalog-row__copy > button,
+[data-graphic-brand-button='solid'] .graph-catalog-row__copy > button { border-radius: var(--gb-radius); padding-inline: .25em; background: color-mix(in srgb, currentColor 10%, transparent); }
+[data-graphic-brand-button='pill'] .graph-catalog-row__copy > button { border-radius: 999px; }
+[data-graphic-brand-button='text'] .graph-catalog-row__copy > button { text-decoration: underline; text-underline-offset: .18em; }
+.graph-brand-stock { display: inline-flex; width: fit-content; align-items: center; gap: .35em; margin-top: .3em; padding: .08em .3em; border: var(--gb-border) solid transparent; border-radius: min(var(--gb-radius), 9px); font: var(--gb-body-weight) .63em / var(--gb-body-leading) var(--gb-body-font); text-decoration: none; }
+[data-graphic-brand-stock='dot'] .graph-brand-stock::before { width: .45em; height: .45em; border-radius: 50%; background: currentColor; content: ''; }
+[data-graphic-brand-stock='tint'] .graph-brand-stock { background: color-mix(in srgb, currentColor 12%, transparent); }
+[data-graphic-brand-stock='outline'] .graph-brand-stock { border-color: currentColor; }

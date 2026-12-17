@@ -3,7 +3,7 @@ import { doc, onSnapshot, writeBatch } from 'firebase/firestore'
 import { toast } from '../ui/toast-store.js'
 import { normalizeProduct } from '../product-model.js'
 import { db, invoke } from './firebase.js'
-import { hydrateMedia, storeMedia } from './media.js'
+import { hydrateBrandDraft, hydrateMedia, storeMedia } from './media.js'
 
 const areaModules = {
   products: 'products', promotions: 'promotions', categories: 'categories', profile: 'brand',
@@ -77,7 +77,7 @@ export function useCloudDraft(restaurant, modules) {
       return stopAware(stop => onSnapshot(doc(db, 'restaurants', id, 'draft', area), async snapshot => {
         const item = ++version
         const raw = snapshot.exists() ? snapshot.data() : null
-        const value = await hydrateMedia(raw)
+        const value = await (area === 'brand' ? hydrateBrandDraft(raw) : hydrateMedia(raw))
         if (stop() || item !== version) return
         setSynced(previous => ({ ...previous, [area]: { key: catalogKey, value, ...((area === 'profile' || area === 'designs') && { raw }) } }))
       }, () => {

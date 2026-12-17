@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Check, GripVertical, ImagePlus, Layers3, Pencil, Trash2, X } from 'lucide-react'
-import { newId, readImage } from '../menu-data.js'
-import { BrandMark } from '../shared.jsx'
+import { ArrowDown, ArrowUp, Check, GripVertical, Layers3, Pencil, Trash2, X } from 'lucide-react'
+import { newId } from '../menu-data.js'
 import DataTable, { TableActions } from './DataTable.jsx'
 
 function FormActions({ onCancel, pending, label = 'Guardar cambios' }) {
@@ -127,75 +126,6 @@ export function AdminCategories({ categories, dishes, onReorder, onEdit, onDelet
       </>}
     />
   </section>
-}
-
-export function RestaurantForm({ restaurant, onSave }) {
-  const [draft, setDraft] = useState(restaurant)
-  const [error, setError] = useState('')
-  const [logoError, setLogoError] = useState('')
-  const [pending, setPending] = useState(false)
-  const file = useRef(null)
-
-  async function upload(event) {
-    const selected = event.target.files?.[0]
-    event.target.value = ''
-    if (!selected) return
-    setPending(true)
-    setLogoError('')
-    try {
-      const logo = await readImage(selected, { logo: true })
-      setDraft((current) => ({ ...current, logo }))
-    } catch (error) { setLogoError(error.message || 'No se pudo abrir ese logotipo.') }
-    finally { setPending(false) }
-  }
-
-  function submit(event) {
-    event.preventDefault()
-    if (!draft.name.trim()) {
-      setError('Escribe el nombre del restaurante.')
-      event.currentTarget.elements.namedItem('name')?.focus()
-      return
-    }
-    if (!pending) onSave({ ...draft, name: draft.name.trim() })
-  }
-
-  return <div className="admin-restaurant-layout">
-    <form onSubmit={submit} noValidate className="rp-form admin-restaurant-form">
-      <div className="admin-form-intro rp-span"><h2>Datos visibles en la carta</h2><p>Configura el nombre, el logotipo y el color base del restaurante.</p></div>
-      <div className="rp-field rp-span">
-        <label htmlFor="restaurant-name">Nombre del restaurante</label>
-        <input id="restaurant-name" name="name" maxLength={60} required value={draft.name} aria-invalid={Boolean(error)} aria-describedby={error ? 'restaurant-name-error' : undefined}
-          onChange={(event) => { setDraft({ ...draft, name: event.target.value }); setError('') }} />
-        {error && <span className="rp-field-error" id="restaurant-name-error">{error}</span>}
-      </div>
-      <div className="rp-field rp-span">
-        <label htmlFor="restaurant-logo">Logotipo del restaurante</label>
-        <div className="rp-upload">
-          <span className="rp-upload-preview rp-upload-logo">{draft.logo ? <img src={draft.logo} alt="" /> : <BrandMark size={29} />}</span>
-          <div className="rp-upload-actions">
-            <input ref={file} id="restaurant-logo" className="rp-sr-only" tabIndex={-1} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp" onChange={upload} />
-            <button type="button" className="rp-button rp-secondary" disabled={pending} onClick={() => file.current?.click()}><ImagePlus size={17} aria-hidden="true" /> {pending ? 'Procesando…' : draft.logo ? 'Cambiar logo' : 'Subir logo'}</button>
-            {draft.logo && <button type="button" className="rp-button rp-text-button" disabled={pending} onClick={() => { setDraft({ ...draft, logo: null }); setLogoError('') }}>Quitar logo</button>}
-            {logoError ? <p className="rp-field-error" role="alert">{logoError}</p> : <p className="rp-field-hint">JPG, PNG o WebP</p>}
-          </div>
-        </div>
-      </div>
-      <div className="rp-field rp-span">
-        <label htmlFor="restaurant-color">Color principal (base)</label>
-        <div className="rp-color"><input id="restaurant-color" type="color" value={draft.color} aria-describedby="restaurant-color-hint" onChange={(event) => setDraft({ ...draft, color: event.target.value })} /><span>{draft.color?.toUpperCase()}</span></div>
-        <p className="rp-field-hint" id="restaurant-color-hint">Cada plantilla puede definir sus propios colores en el editor visual.</p>
-      </div>
-      <FormActions pending={pending} />
-    </form>
-    <aside className="admin-restaurant-preview" aria-labelledby="admin-restaurant-preview-title">
-      <h2 id="admin-restaurant-preview-title">Vista previa de identidad</h2>
-      <div className="admin-restaurant-specimen" style={{ '--demo-restaurant-color': draft.color }}>
-        <span className="admin-restaurant-mark">{draft.logo ? <img src={draft.logo} alt="" /> : <BrandMark size={35} />}</span>
-        <strong>{draft.name.trim() || 'Nombre del restaurante'}</strong>
-        <span className="admin-restaurant-specimen-rule" aria-hidden="true" />
-      </div>
-    </aside>
-  </div>
 }
 
 export function DeleteDialog({ target, count, onCancel, onConfirm }) {

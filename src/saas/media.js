@@ -84,6 +84,17 @@ export function hydrateMedia(value) {
   return transform(value, text => text.startsWith(prefix) && !productVideoPath(text) ? mediaBlob(text).catch(() => text) : text)
 }
 
+export function resolveImageResource(src) {
+  return typeof src === 'string' && src.startsWith(prefix) ? mediaBlob(src) : Promise.resolve(src)
+}
+
+export async function hydrateBrandDraft(value) {
+  if (!Array.isArray(value?.brand?.images)) return hydrateMedia(value)
+  const { images, ...brand } = value.brand
+  const hydrated = await hydrateMedia(brand)
+  return { ...value, brand: { ...hydrated, images } }
+}
+
 const inFlight = new Map()
 
 export async function storeMedia(value, restaurantId, area) {

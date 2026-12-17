@@ -1,5 +1,6 @@
 import { newId } from '../menu-data.js'
 import { getActiveTemplate, getTemplate, getTemplateSettings, saveTemplateDesign } from '../template-registry.js'
+import { brandColorMap, brandIdentity } from './brand-model.js'
 
 export { DESIGN_EDITOR_PATH } from '../app-routes.js'
 
@@ -80,14 +81,15 @@ export function getOriginalDesign(data, document) {
 }
 
 export function getBrand(data) {
+  const brand = brandIdentity(data)
+  const { primary, secondary } = brandColorMap(brand.palette)
   return {
-    logo: data.restaurant.logo,
-    colors: [data.restaurant.color || '#a44730', '#2a3324', '#f9f3e7'],
-    primaryFont: 'fraunces',
-    secondaryFont: 'dm-sans',
-    images: [],
-    buttonStyle: 'solid',
-    ...data.designEditor?.brand,
+    logo: brand.logos.primary?.src,
+    colors: [primary, secondary, ...brand.palette.filter(({ id }) => id !== 'primary' && id !== 'secondary').map(({ color }) => color)],
+    primaryFont: brand.typography.heading.font,
+    secondaryFont: brand.typography.body.font,
+    images: brand.images,
+    buttonStyle: brand.components.button,
   }
 }
 

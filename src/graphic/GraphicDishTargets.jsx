@@ -1,9 +1,10 @@
-import { useContext } from 'react'
+import { useContext, useMemo } from 'react'
 import { DishIndicators, InlineMenuDetails, SoldOutStamp, dishMediaDescription } from '../MenuInteraction.jsx'
 import { productVideoSource, videoSource } from '../menu-data.js'
 import { getProductPhoto, getProductPricing } from '../product-model.js'
 import { graphicFont } from './graphic-fonts.js'
 import { graphicBinding } from './graphic-model.js'
+import { cataloguePartAttributes } from './graphic-part-attributes.js'
 
 const dishFields = new Set(['name', 'price', 'description', 'photo', 'available', 'variantPrice', 'variants', 'variantPhoto', 'promoPrice', 'promoLabel', 'comboContent'])
 
@@ -48,14 +49,13 @@ function markPosition(row, page) {
   return { x: Math.max(0, page.width - 16), y: Math.max(0, row.y + row.height - 16) }
 }
 
-export function GraphicDishTargets({ page, objects, data, scale, onDishOpen, photos }) {
-  const inline = useContext(InlineMenuDetails)
+function dishRegions(page, objects, data) {
   const groups = new Map()
   const reserved = []
   const byId = new Map(data.dishes.map((dish) => [dish.id, dish]))
   for (const object of objects) {
     const { binding, props, style, type } = object
-    if (style?.opacity === 0) continue
+    if (object.hidden || style?.opacity === 0) continue
     const rect = fit(objectBounds(object), page)
     if (rect.width < 1 || rect.height < 1) continue
     const boundVideo = binding?.kind === 'dish' && binding.field === 'video' && productVideoSource(byId.get(binding.id))
@@ -64,21 +64,22 @@ export function GraphicDishTargets({ page, objects, data, scale, onDishOpen, pho
     const value = graphicBinding(object, data)
     if (!value) continue
     const entries = groups.get(binding.id) || []
-    entries.push({ rect, field: binding.field, ...(binding.field === 'name' && {
+    entries.push({ rect, object, field: binding.field, ...(binding.field === 'name' && {
       title: String(value).trim().replace(/\s+/g, ' '), font: style?.font, ink: style?.color,
     }) })
     groups.set(binding.id, entries)
   }
 
-  const ordered = [...groups].map(([id, parts]) => ({ id, parts, label: (parts.find(({ field }) => field === 'name') || parts[0]).rect }))
+  const ordered = [...groups].map(([id, parts]) => {
+    const owner = parts.find(({ field }) => field === 'name') || parts[0]
+    return { id, parts, owner: owner.object, label: owner.rect }
+  })
     .sort((left, right) => left.label.y - right.label.y || left.label.x - right.label.x)
 
-  return ordered.map(({ id, parts, label }) => {
+  return ordered.map(({ id, parts, label, owner }) => {
     const product = byId.get(id)
     const pricing = getProductPricing(product, data.dishes)
-    const dish = { ...product, photo: getProductPhoto(product, pricing) }
     const { title, font, ink } = parts.find(part => part.title) || {}
-    const accessibleName = title && title !== dish.name ? `Ver ${title} (${dish.name})` : `Ver ${dish.name}`
     const obstructions = [...reserved, ...ordered.filter((group) => group.id !== id).flatMap(({ parts: other }) => other.map(({ rect }) => rect))]
     let row = label
     const fragments = []
@@ -88,16 +89,40 @@ export function GraphicDishTargets({ page, objects, data, scale, onDishOpen, pho
       if (combined.height <= Math.max(112, label.height * 2.4) && !obstructions.some((other) => clashes(combined, other))) row = combined
       else fragments.push(rect)
     }
+    const price = parts.find(({ field }) => field === 'price')?.rect
+    const description = !pricing.available && parts.find(({ field }) => field === 'description')?.rect
+    const fullRow = description ? union(row, description) : row
+    const stampRow = description && obstructions.some(other => clashes(fullRow, other)) ? row : fullRow
+    return { id, owner, product, pricing, label, title, font, ink, row, price, stampRow, fragments, obstructions }
+  })
+}
+
+export function GraphicDishTargets({
+  page, objects, data, scale, onDishOpen, photos, editing = false, selectedPart, onStockDown, onStockOpen,
+}) {
+  const inline = useContext(InlineMenuDetails)
+  const regions = useMemo(() => dishRegions(page, objects, data), [page, objects, data])
+  return regions.map(({ id, owner, product, pricing, label, title, font, ink, row, price, stampRow, fragments, obstructions }) => {
+    const inkProps = !pricing.available && cataloguePartAttributes(owner, 'sold-out', id, product.name,
+      editing && !owner.locked, selectedPart?.objectId === owner.id ? selectedPart.key : undefined)
+    const stampStyle = { '--menu-sold-out-font': font ? graphicFont(font) : undefined, '--menu-sold-out-ink': ink }
+    if (editing) {
+      if (pricing.available) return null
+      return <div key={id} className="gc-layer gc-stock-layer" data-object-id={owner.id} tabIndex={-1}
+        style={localPosition(stampRow, { x: 0, y: 0 })} onPointerDown={event => onStockDown(event, owner)}
+        onDoubleClick={event => onStockOpen(event, owner)}>
+        <div className="gc-layer-content"><SoldOutStamp style={stampStyle} inkProps={inkProps} /></div>
+      </div>
+    }
+
+    const dish = { ...product, photo: getProductPhoto(product, pricing) }
+    const accessibleName = title && title !== dish.name ? `Ver ${title} (${dish.name})` : `Ver ${dish.name}`
     const height = Math.max(row.height, Math.min(70, 44 / scale))
     const width = Math.min(Math.max(row.width, 44 / scale), Math.max(row.width, 70))
     const generous = fit({ x: row.x - Math.max(3, (width - row.width) / 2), y: row.y - (height - row.height) / 2, width: width + 6, height }, page)
     const anchor = obstructions.some((other) => clashes(generous, other)) ? row : generous
-    const price = parts.find(({ field }) => field === 'price')?.rect
     const marker = markPosition(price ? { ...row, x: price.x, width: price.width } : row, page)
     const accentLine = price || label
-    const description = !pricing.available && parts.find(({ field }) => field === 'description')?.rect
-    const fullRow = description ? union(row, description) : row
-    const stampRow = description && obstructions.some(other => clashes(fullRow, other)) ? row : fullRow
 
     return <button key={id} className="graph-dish-target" type="button" data-menu-dish={id} data-menu-dish-action aria-label={accessibleName} aria-haspopup={inline ? undefined : 'dialog'} aria-description={dishMediaDescription(dish, photos, !pricing.available)}
       style={{ left: anchor.x, top: anchor.y, width: anchor.width, height: anchor.height }} onClick={(event) => {
@@ -110,10 +135,8 @@ export function GraphicDishTargets({ page, objects, data, scale, onDishOpen, pho
       <span className="graph-dish-marker" style={{ left: marker.x - anchor.x, top: marker.y - anchor.y }}>
         <DishIndicators dish={dish} />
       </span>
-      {!pricing.available && <SoldOutStamp style={{
-        ...localPosition(stampRow, anchor), right: 'auto', bottom: 'auto',
-        '--menu-sold-out-font': font ? graphicFont(font) : undefined, '--menu-sold-out-ink': ink,
-      }} />}
+      {!pricing.available && <SoldOutStamp inkProps={inkProps}
+        style={{ ...localPosition(stampRow, anchor), right: 'auto', bottom: 'auto', ...stampStyle }} />}
     </button>
   })
 }

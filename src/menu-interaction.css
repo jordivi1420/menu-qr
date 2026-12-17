@@ -81,6 +81,7 @@
 }
 
 .menu-sold-out-stamp {
+  --catalog-part-drag-rotation: 0deg;
   --menu-sold-out-paper: var(--theme-background, var(--graphic-catalog-paper, transparent));
   position: absolute;
   inset: 0;
@@ -107,14 +108,17 @@
   text-align: center;
   text-transform: uppercase;
   white-space: nowrap;
-  rotate: -13deg;
+  --menu-stamp-angle: -13deg;
+  rotate: calc(var(--menu-stamp-angle) + var(--catalog-part-drag-rotation, 0deg));
 }
+
+.menu-sold-out-stamp:has(> :is([data-graphic-part-transformed], [data-graphic-part-preview])) { overflow: visible; }
 
 @container sold-out-stamp (max-height: 62px) {
   .menu-sold-out-stamp__ink {
     inline-size: min(89%, 25rem);
     font-size: clamp(.66rem, min(11.5cqw, 43cqh), 1.85rem);
-    rotate: -8deg;
+    --menu-stamp-angle: -8deg;
     translate: 0 12cqh;
   }
 }

@@ -8,7 +8,7 @@ import AdminContextPanel from './admin/AdminContextPanel.jsx'
 import AdminPreferences from './admin/AdminPreferences.jsx'
 import { AdminDigitalMenu, MenuOperations } from './admin/AdminOverview.jsx'
 import { notifyAdmin, useAdminActivity } from './admin/admin-activity.js'
-import { AdminCategories, CategoryDialog, DeleteDialog, RestaurantForm } from './admin/AdminSettings.jsx'
+import { AdminCategories, CategoryDialog, DeleteDialog } from './admin/AdminSettings.jsx'
 import useAdminPreference from './admin/useAdminPreference.js'
 import useMenuQR from './admin/useMenuQR.js'
 import { graphicSnapshot, storePublishedGraphic } from './graphic/graphic-publication.js'
@@ -27,6 +27,7 @@ const AnalyticsOverview = lazy(() => import('./admin/AnalyticsOverview.jsx'))
 const GraphicGallery = lazy(() => import('./graphic/GraphicGallery.jsx'))
 const PdfImportDialog = lazy(() => import('./graphic/PdfImportDialog.jsx'))
 const BrandIdentity = lazy(() => import('./design/BrandIdentity.jsx'))
+const RestaurantProfileSettings = lazy(() => import('./admin/RestaurantProfileSettings.jsx'))
 const ProductForm = lazy(() => import('./products/ProductForm.jsx'))
 const RestaurantOrders = lazy(() => import('./orders/RestaurantOrders.jsx'))
 const Subscription = lazy(() => import('./saas/Subscription.jsx'))
@@ -47,7 +48,7 @@ const headings = {
   campaigns: 'Configura combos y programa ofertas para tu carta.',
   designs: 'Explora diseños editables con los productos de tu carta.',
   brand: 'Administra los recursos de marca que utilizas en tus diseños.',
-  restaurant: 'Configura la información general que identifica a tu restaurante.',
+  restaurant: 'Personaliza cómo se identifica tu restaurante en la carta digital.',
   qr: 'Consulta la carta publicada y comparte su código QR.',
   settings: 'Personaliza cómo se abre el catálogo y el espacio que ocupan los paneles.',
   subscription: 'Consulta tu plan, vigencia y pagos.',
@@ -179,10 +180,10 @@ export default function RestaurantPanel({ data, updateData }) {
     }, options)
     function notify(result) {
       if (result) {
-        notifyToast({ type: 'success', text: message })
+        if (!options?.inlineFeedback) notifyToast({ type: 'success', text: message })
         notifyAdmin(message)
       } else {
-        if (options?.waitForCommit) throw new Error(issue || 'No se pudo guardar el producto. Vuelve a intentarlo.')
+        if (options?.waitForCommit) throw new Error(issue || options.failureMessage || 'No se pudo guardar el producto. Vuelve a intentarlo.')
         notifyToast({ type: 'error', text: issue || 'No se pudo guardar el cambio. Revisa si el navegador tiene espacio disponible y vuelve a intentarlo.' })
       }
       return result
@@ -341,7 +342,7 @@ export default function RestaurantPanel({ data, updateData }) {
   const selectedDish = inspectable.find(({ id }) => id === selectedId)
     || inspectable.reduce((first, dish) => !first || dish.name.localeCompare(first.name, 'es') < 0 ? dish : first, null)
   const hasContext = inProducts && !editor
-  const publicationInHeader = tenant?.canPublish && !editor && ['designs', 'brand', 'restaurant', 'qr'].includes(section)
+  const publicationInHeader = tenant?.canPublish && !editor && ['designs', 'restaurant', 'qr'].includes(section)
   const canImportPdf = !editor && section === 'designs' && (!tenant || tenant.entitlements.modules.has('editor'))
   const layout = `admin-board${hasContext ? ' admin-board-context' : ''}${contextCollapsed ? ' admin-board-context-collapsed' : ''}`
 
@@ -350,9 +351,9 @@ export default function RestaurantPanel({ data, updateData }) {
     onSearch={() => { if (section !== 'dishes' || editor) navigate('dishes', '', query) }}>
     <div className={`admin-content admin-content-${section} ${layout}${inProducts && editor ? ' admin-content-product-editor' : ''}`}>
       <div className="admin-main-column">
-      {tenant && section !== 'subscription' && !editor && <Suspense fallback={null}><DraftNotice publicationInHeader={publicationInHeader} /></Suspense>}
+      {tenant && section !== 'subscription' && section !== 'brand' && !editor && <Suspense fallback={null}><DraftNotice publicationInHeader={publicationInHeader} /></Suspense>}
       {editor && <button className="rp-back" type="button" onClick={closeEditor}><ArrowLeft size={17} aria-hidden="true" />Volver a {panelSections[section].title.toLocaleLowerCase('es')}</button>}
-      {section !== 'overview' && <header className="admin-page-header">
+      {!['overview', 'brand', 'restaurant'].includes(section) && <header className="admin-page-header">
         <div><h1 ref={heading} tabIndex={-1}>{title}</h1>{!editor && <p>{headings[section]}</p>}</div>
         {!editor && section === 'dishes' && <div className="admin-page-actions">
           <button type="button" className="rp-button rp-primary" onClick={() => createProduct()}><Plus size={18} aria-hidden="true" /> Nuevo producto</button>
@@ -394,8 +395,14 @@ export default function RestaurantPanel({ data, updateData }) {
           requestAnimationFrame(() => pdfImportButton.current?.focus())
         }} />
       </Suspense>}
-      {section === 'brand' && <Suspense fallback={<SectionSkeleton />}><BrandIdentity data={data} save={save} /></Suspense>}
-      {section === 'restaurant' && <RestaurantForm restaurant={restaurant} onSave={(next) => save((current) => ({ ...current, restaurant: next }), 'Datos del restaurante guardados.')} />}
+      {section === 'brand' && <Suspense fallback={<SectionSkeleton />}><BrandIdentity data={data} save={save}
+        canApply={!tenant || tenant.entitlements.modules.has('editor')} headingRef={overviewHeading} /></Suspense>}
+      {section === 'restaurant' && <Suspense fallback={<SectionSkeleton />}>
+        <RestaurantProfileSettings data={data} save={save} title={title} description={headings.restaurant} headingRef={overviewHeading}
+          brandHref={!tenant || canOpenSection('brand', tenant.entitlements.modules) ? panelHref('brand') : null}
+          onOpenBrand={() => navigate('brand')}
+          publicationAction={publicationInHeader ? <Suspense fallback={null}><PublishMenuButton /></Suspense> : null} />
+      </Suspense>}
       {section === 'qr' && <AdminDigitalMenu data={data} qr={qrProps} onNavigate={navigate} />}
       {tenant && section === 'subscription' && <Suspense fallback={<SectionSkeleton />}><Subscription /></Suspense>}
       {section === 'settings' && <AdminPreferences view={view} setView={setView}

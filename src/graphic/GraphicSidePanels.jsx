@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import {
-  ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, Circle, Copy, Eye, EyeOff, FilePlus2,
+  ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, ChevronRight, Circle, Copy, Eye, EyeOff, FilePlus2,
   Film, Frame, Grid2X2, GripVertical, Group as GroupIcon, Image, Layers3, LockKeyhole, Minus, Pencil, Plus, Shapes, Sparkles,
   Tag, Trash2, Type, UnlockKeyhole, Utensils,
 } from 'lucide-react';
@@ -9,6 +9,9 @@ import { CanvasElement } from './CanvasElement.jsx';
 import { ELEMENT_LIBRARY, graphicBinding, OBJECT_TYPES } from './graphic-model.js';
 import { graphicProductLink, graphicVariantOptions, PRODUCT_BINDINGS } from './product-bindings.js';
 import { getGraphicCoverHeight } from './graphic-sections.js';
+import { graphicCataloguePartTree } from './graphic-catalogue-parts.js';
+import { BRAND_LOGOS, brandIdentity } from '../design/brand-model.js';
+import BrandAssetImage from '../design/BrandAssetImage.jsx';
 import FoodArtLibrary from './FoodArtLibrary.jsx';
 import { findFoodArt } from './food-art.js';
 
@@ -71,19 +74,25 @@ export function ElementsLibrary({ data, insert, onlyText = false }) {
 }
 
 export function ImagesLibrary({ data, insert, editor }) {
-  const brand = data.designEditor?.brand;
-  const images = [...(brand?.images || []), ...data.dishes.filter(({ photo }) => photo).map(({ id, name, photo: src }) => ({ id: `dish-${id}`, name, src, dish: id }))];
+  const brand = brandIdentity(data);
+  const logos = BRAND_LOGOS.flatMap(({ id, label }) => brand.logos[id] ? [{
+    ...brand.logos[id], id: `logo-${id}`, name: `Logotipo ${label.toLowerCase()}`, slot: id,
+  }] : []);
+  const images = [...logos, ...brand.images, ...data.dishes.filter(({ photo }) => photo).map(({ id, name, photo: src }) => ({ id: `dish-${id}`, name, src, dish: id }))];
   return <div className="ge-library-pad">
     <Upload label="Subir archivo gráfico" change={(src) => insert({ type: 'image', props: { src } }, undefined, true)} />
     <p className="ge-muted">PNG, JPG, WebP o SVG</p>
     <Upload label="Fondo de esta página" value={editor.page.backgroundImage} canRemove change={(backgroundImage) => editor.patchPage({ backgroundImage })} />
-    {(brand?.logo || data.restaurant.logo) && <Action icon={Image} onClick={() => insert({ type: 'image', props: { src: brand?.logo || data.restaurant.logo, alt: data.restaurant.name }, binding: brand?.logo ? undefined : { kind: 'restaurant', field: 'logo' } }, undefined, true)}>Insertar logotipo</Action>}
-    <div className="ge-gallery-assets">{images.map(({ id, name, src, dish }) => {
-      const item = { type: 'image', props: { src, alt: name }, binding: dish ? { kind: 'dish', id: dish, field: 'photo' } : undefined };
+    {!logos.length && data.restaurant.logo && <Action icon={Image} onClick={() => insert({ type: 'image', props: { src: data.restaurant.logo, alt: data.restaurant.name, logo: true }, binding: { kind: 'restaurant', field: 'logo' } }, undefined, true)}>Insertar logotipo</Action>}
+    {(logos.length > 0 || brand.images.length > 0) && <p className="ge-muted">Recursos de marca</p>}
+    <div className="ge-gallery-assets">{images.map(({ id, name, src, thumbnail, dish, slot }) => {
+      const item = { type: 'image', props: { src, alt: name, ...(slot && { logo: true, fit: 'contain' }) },
+        ...(slot && { width: 124, height: 92, style: { objectFit: 'contain' } }),
+        binding: dish ? { kind: 'dish', id: dish, field: 'photo' } : undefined };
       return <button key={id} type="button" title={name} aria-label={`Insertar foto de ${name}`} draggable onDragStart={(event) => {
         event.dataTransfer.effectAllowed = 'copy';
         event.dataTransfer.setData(elementMime, JSON.stringify(item));
-      }} onClick={() => insert(item, undefined, true)}><img src={src} alt="" loading="lazy" /><span>{name}</span></button>;
+      }} onClick={() => insert(item, undefined, true)}><BrandAssetImage src={thumbnail || src} fallback={thumbnail ? src : undefined} alt="" data-logo-slot={slot} /><span>{name}</span></button>;
     })}</div>
   </div>;
 }
@@ -181,13 +190,45 @@ function LayerName({ object, finish, rename }) {
   </form>;
 }
 
-export function LayersPanel({ editor, selected, showProperties }) {
+function catalogueBranchHas(items, key) {
+  return items.some(item => item.key === key || item.children && catalogueBranchHas(item.children, key));
+}
+
+function CatalogueLayerItem({ component, activeKey, onPick }) {
+  const [open, setOpen] = useState(null);
+  const children = component.children;
+  const expanded = open ?? Boolean(children && activeKey && catalogueBranchHas(children, activeKey));
+  return <li>
+    <div className="ge-catalogue-layer-row">
+      {children?.length > 0 && <IconAction label={`Componentes de ${component.label}`} icon={ChevronRight}
+        className="ge-layer-expand" aria-expanded={expanded} onClick={() => setOpen(!expanded)} size={15} />}
+      <button type="button" className="ge-catalogue-layer-name" title={component.label}
+        aria-pressed={component.key === activeKey} onClick={() => onPick(component)}>{component.label}</button>
+    </div>
+    {expanded && children && <ol className="ge-catalogue-layer-children">
+      {children.map(child => <CatalogueLayerItem key={child.key} component={child} activeKey={activeKey} onPick={onPick} />)}
+    </ol>}
+  </li>;
+}
+
+function CatalogueLayerParts({ object, data, activeKey, onPick }) {
+  const components = useMemo(() => graphicCataloguePartTree(object, data), [object, data]);
+  const select = component => onPick({ objectId: object.id, key: component.key, label: component.label });
+  return <div className="ge-catalogue-layer-parts" onDragStart={event => { event.preventDefault(); event.stopPropagation(); }}>
+    {components.length ? <ol className="ge-catalogue-layer-children" aria-label={`Componentes de ${object.name}`}>
+      {components.map(component => <CatalogueLayerItem key={component.key} component={component} activeKey={activeKey} onPick={select} />)}
+    </ol> : <p className="ge-muted">No hay componentes visibles.</p>}
+  </div>;
+}
+
+export function LayersPanel({ editor, data, selected, showProperties, cataloguePart, onSelectLayer, onSelectCataloguePart }) {
   const [renameId, setRenameId] = useState(null);
   const [drag, setDrag] = useState(null);
   const [over, setOver] = useState(null);
+  const [expanded, setExpanded] = useState({});
   const objects = [...editor.page.objects].reverse();
   return <div className="ge-layers-pane">
-    {selected.length > 0 && <div className="ge-layer-toolbar" role="group" aria-label="Orden de capas">
+    {selected.length > 0 && !cataloguePart && <div className="ge-layer-toolbar" role="group" aria-label="Orden de capas">
       <IconAction label="Traer al frente" icon={ArrowUpToLine} onClick={() => editor.layer('front')} />
       <IconAction label="Adelantar una posición" icon={ArrowUp} onClick={() => editor.layer('forward')} />
       <IconAction label="Retroceder una posición" icon={ArrowDown} onClick={() => editor.layer('backward')} />
@@ -197,6 +238,9 @@ export function LayersPanel({ editor, selected, showProperties }) {
     {objects.length ? <ol className="ge-layer-list">{objects.map((object) => {
       const Icon = elementIcons[object.type] || Layers3;
       const pressed = editor.selectedIds.includes(object.id);
+      const activePart = cataloguePart?.objectId === object.id ? cataloguePart.key : undefined;
+      const canExpand = object.type === 'catalog' && !object.hidden && !object.locked;
+      const open = canExpand && (expanded[object.id] ?? Boolean(activePart));
       return <li key={object.id} className={`${pressed ? 'ge-layer-active' : ''} ${over === object.id ? 'ge-layer-drop' : ''}`} draggable={!object.locked && renameId !== object.id} onDragStart={(event) => {
         event.dataTransfer.effectAllowed = 'move';
         event.dataTransfer.setData('text/plain', object.id);
@@ -209,16 +253,26 @@ export function LayersPanel({ editor, selected, showProperties }) {
         setDrag(null); setOver(null);
       }}>
         <GripVertical className="ge-layer-grip" size={15} aria-hidden="true" />
-        {renameId === object.id ? <LayerName key={object.id} object={object} finish={() => setRenameId(null)} rename={(name) => { if (name && name !== object.name) editor.patchObject(object.id, { name }); }} /> : <button type="button" className="ge-layer-name" title={object.name} aria-pressed={pressed} onDoubleClick={() => setRenameId(object.id)} onClick={(event) => editor.select(object.groupId ? objects.filter((item) => item.groupId === object.groupId).map(({ id }) => id) : object.id, event.shiftKey || event.ctrlKey || event.metaKey)}><Icon size={16} aria-hidden="true" /><span>{object.name || OBJECT_TYPES[object.type]}</span>{object.groupId && <GroupIcon size={13} aria-label="Agrupado" />}</button>}
+        {renameId === object.id ? <LayerName key={object.id} object={object} finish={() => setRenameId(null)} rename={(name) => { if (name && name !== object.name) editor.patchObject(object.id, { name }); }} />
+          : <div className="ge-layer-control">
+            {canExpand && <IconAction label={`Componentes de ${object.name}`} icon={ChevronRight} className="ge-layer-expand"
+              aria-expanded={open} onClick={() => setExpanded(current => ({ ...current, [object.id]: !open }))} size={15} />}
+            <button type="button" className="ge-layer-name" title={object.name} aria-pressed={pressed && !activePart}
+              onDoubleClick={() => setRenameId(object.id)} onClick={event => onSelectLayer(object.id, event.shiftKey || event.ctrlKey || event.metaKey)}>
+              <Icon size={16} aria-hidden="true" /><span>{object.name || OBJECT_TYPES[object.type]}</span>
+              {object.groupId && <GroupIcon size={13} aria-label="Agrupado" />}
+            </button>
+          </div>}
         <IconAction label={object.hidden ? `Mostrar ${object.name}` : `Ocultar ${object.name}`} icon={object.hidden ? EyeOff : Eye} onClick={() => editor.patchObject(object.id, { hidden: !object.hidden })} size={15} />
         <IconAction label={object.locked ? `Desbloquear ${object.name}` : `Bloquear ${object.name}`} icon={object.locked ? LockKeyhole : UnlockKeyhole} onClick={() => editor.patchObject(object.id, { locked: !object.locked })} size={15} />
+        {open && <CatalogueLayerParts object={object} data={data} activeKey={activePart} onPick={onSelectCataloguePart} />}
       </li>;
     })}</ol> : <div className="ge-panel-empty"><Layers3 size={23} aria-hidden="true" /><p>Inserta un objeto para verlo en capas.</p></div>}
     {selected.length > 0 && <Action className="ge-properties-link" icon={Frame} onClick={showProperties}>Ver propiedades</Action>}
   </div>;
 }
 
-export function PageFields({ editor }) {
+export function PageFields({ editor, hasBrand }) {
   const page = editor.page;
   const ownVariant = Boolean(editor.document.pages.find(({ id }) => id === editor.pageId)?.variants?.[editor.device]);
   return <div className="ge-inspector-inner" key={page.id}>
@@ -232,6 +286,9 @@ export function PageFields({ editor }) {
       <ToggleField label="Textura de papel" checked={Boolean(page.texture && page.texture !== 'none')} change={(enabled) => editor.patchPage({ texture: enabled ? 'paper' : 'none' })} />
       <Upload label="Imagen de fondo" value={page.backgroundImage} canRemove change={(backgroundImage) => editor.patchPage({ backgroundImage })} />
     </Group>
+    {hasBrand && <Group title="Identidad de marca" open>
+      <Action icon={Layers3} onClick={editor.applyBrand}>Aplicar identidad guardada</Action>
+    </Group>}
     {editor.document.pages[0]?.id === editor.pageId && <Group title="Portada en la carta pública" open>
       <p className="ge-muted">El detalle del plato reemplaza el contenido que queda debajo de este límite.</p>
       <ToggleField label="Ajustar límite manualmente" checked={Number.isFinite(page.detailStart)}

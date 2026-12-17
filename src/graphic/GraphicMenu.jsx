@@ -12,6 +12,7 @@ import { usePublicDishNavigation } from '../usePublicDishNavigation.js'
 import { CanvasElement } from './CanvasElement.jsx'
 import { GraphicDishTargets } from './GraphicDishTargets.jsx'
 import { graphicFont } from './graphic-fonts.js'
+import { graphicBrandData } from './graphic-brand.js'
 import { graphicEntranceGroup, graphicEntranceLayer } from './graphic-page-entrance.js'
 import { resolveGraphicPage, syncGraphicCatalogue } from './graphic-model.js'
 import { graphicPageStyle } from './graphic-media.js'
@@ -123,6 +124,7 @@ function GraphicMenuPage({ page, index, motion, detailOpen, reading, data, onDis
 export default function GraphicMenu({ data: catalog, document: source, device, preview = false, checkoutContent, cartBar }) {
   const { data, now } = usePublicCatalog(catalog)
   const document = useMemo(() => syncGraphicCatalogue(source, catalog), [source, catalog])
+  const artworkData = useMemo(() => graphicBrandData(document, data), [document.appearance, data])
   const host = useRef(null)
   const [width, setWidth] = useState(typeof window === 'undefined' ? 1000 : window.innerWidth)
   const [reading, setReading] = useState(false)
@@ -199,7 +201,7 @@ export default function GraphicMenu({ data: catalog, document: source, device, p
           </nav>}
           {pages.map((page, index) => <GraphicMenuPage key={page.id} page={page} index={index}
             motion={page.motion && resolvePageMotion(page, document)} detailOpen={detailOpen} reading={textList}
-            data={data} onDishOpen={navigation.openDish} photos={theme.settings.showPhotos} />)}
+            data={artworkData} onDishOpen={navigation.openDish} photos={theme.settings.showPhotos} />)}
           {supplemental.length > 0 && <div data-menu-index hidden={detailOpen}>
             <ReadingMenu data={data} dishes={supplemental} title="Más de la carta" onDishOpen={navigation.openDish} photos={theme.settings.showPhotos} />
           </div>}

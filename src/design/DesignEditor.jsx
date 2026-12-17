@@ -11,6 +11,8 @@ import { readImage } from '../menu-data.js';
 import { TEMPLATES, TEMPLATE_FONTS } from '../template-registry.js';
 import { BLOCKS } from './block-registry.js';
 import DesignCanvas from './DesignCanvas.jsx';
+import BrandAssetImage, { resolveBrandImage } from './BrandAssetImage.jsx';
+import { toast } from '../ui/toast-store.js';
 import { getBrand, getCustomTemplates } from './design-model.js';
 import { useDesignEditor } from './useDesignEditor.js';
 import './design-editor.css';
@@ -187,6 +189,14 @@ function BlockLibrary({ types, insert }) {
 
 function ImageLibrary({ brand, appearance, patchAppearance, insert }) {
   const imageKey = BLOCKS.image?.fields.find(({ type }) => type === 'image')?.key || 'src';
+  async function insertBrandImage({ src, name }) {
+    try {
+      const image = await resolveBrandImage(src);
+      insert('image', { [imageKey]: image, alt: name });
+    } catch {
+      toast.error('No se pudo cargar la imagen de marca. Vuelve a intentarlo.');
+    }
+  }
   return <div className="de-library-fields">
     <Upload label="Insertar imagen" showThumb={false} onChange={(src) => insert('image', { [imageKey]: src })} />
     <Upload label="Cambiar portada" value={appearance.cover} onChange={(cover) => patchAppearance({ cover })} />
@@ -194,7 +204,7 @@ function ImageLibrary({ brand, appearance, patchAppearance, insert }) {
     <div className="de-library-heading"><h3>Imágenes de marca</h3><a href="/panel?section=brand">Gestionar</a></div>
     {brand.logo && <button className="de-button de-button-secondary" type="button" onClick={() => patchAppearance({ logo: brand.logo })}>Usar logo de marca</button>}
     {brand.images.length ? <div className="de-brand-images">
-      {brand.images.map(({ id, name, src }) => <button type="button" key={id} title={`Insertar ${name}`} aria-label={`Insertar ${name}`} onClick={() => insert('image', { [imageKey]: src, alt: name })}><img src={src} alt="" /></button>)}
+      {brand.images.map(asset => <button type="button" key={asset.id} title={`Insertar ${asset.name}`} aria-label={`Insertar ${asset.name}`} onClick={() => insertBrandImage(asset)}><BrandAssetImage src={asset.thumbnail || asset.src} fallback={asset.thumbnail ? asset.src : undefined} alt="" /></button>)}
     </div> : <p className="de-muted">Agrega imágenes a tu kit para usarlas en tus diseños.</p>}
   </div>;
 }

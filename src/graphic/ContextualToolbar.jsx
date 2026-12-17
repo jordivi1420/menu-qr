@@ -3,11 +3,11 @@ import {
   AlignCenter, AlignEndHorizontal, AlignHorizontalDistributeCenter, AlignLeft,
   AlignRight, AlignStartHorizontal, AlignVerticalDistributeCenter, Bold, ChevronLeft, ChevronRight, Circle, Copy, Film,
   FlipHorizontal2, FlipVertical2, Group as GroupIcon, Image as ImageIcon, Italic, LayoutGrid, Layers3, Link2, LockKeyhole, Minus, MoveVertical,
-  Pencil, RectangleHorizontal, RotateCcw, Shapes, Sparkles, Strikethrough, Trash2, Type, Underline, Ungroup, UnlockKeyhole,
+  Pencil, RectangleHorizontal, RotateCcw, Shapes, SlidersHorizontal, Sparkles, Strikethrough, Trash2, Type, Underline, Ungroup, UnlockKeyhole,
 } from 'lucide-react';
 import { Action, ColorField, FontSelector, Group, IconAction, NumberField, RangeField, SelectField, TextField, ToggleField, Upload, labelOptions } from './editor-controls.jsx';
 import { getGraphicText, getGraphicTextCapabilities } from './graphic-text.js';
-import { CATALOGUE_PART_LIMIT } from './graphic-catalogue-parts.js';
+import { CATALOGUE_PART_LIMIT, CATALOGUE_PART_SCALE, cataloguePartIdentity } from './graphic-catalogue-parts.js';
 import { graphicProductFields, graphicProductLink, graphicVariantOptions, PRODUCT_BINDINGS } from './product-bindings.js';
 
 const alignments = labelOptions([['left', 'Izquierda'], ['center', 'Centro'], ['right', 'Derecha'], ['justify', 'Justificado']]);
@@ -117,12 +117,20 @@ function ToolStrip({ children, label = 'Herramientas del elemento' }) {
   </div>;
 }
 
-export function CataloguePartToolbar({ part, offset, onBlock, onProperties, onReset, onEditText, onSelectStamp }) {
+function CanvasPieceActions({ onEditPiece, onPickPiece }) {
+  return <>
+    {onEditPiece && <Action icon={SlidersHorizontal} data-piece-panel-trigger onClick={onEditPiece}>Editar pieza</Action>}
+    {onPickPiece && <IconAction label="Piezas en este punto" icon={Layers3} data-piece-panel-trigger onClick={onPickPiece} />}
+  </>;
+}
+
+export function CataloguePartToolbar({ part, offset, onBlock, nativeStamp, onProperties, onReset, onEditText, onSelectStamp, onEditPiece, onPickPiece }) {
   return <ToolStrip label="Herramientas del componente del catálogo">
-    <Action icon={Layers3} onClick={onBlock}>Catálogo completo</Action>
+    <CanvasPieceActions onEditPiece={onEditPiece} onPickPiece={onPickPiece} />
+    {onEditText && <IconAction label="Editar texto del componente" icon={Pencil} onClick={onEditText} />}
+    <Action icon={Layers3} onClick={onBlock}>{nativeStamp ? 'Capa del producto' : 'Catálogo completo'}</Action>
     <div className="ge-context-divider" />
     <button type="button" className="ge-context-name" title={part.label} onClick={onProperties}>{part.label}</button>
-    {onEditText && <IconAction label="Editar texto del componente" icon={Pencil} onClick={onEditText} />}
     {onSelectStamp && <IconAction label="Seleccionar sello de agotado" icon={Sparkles} onClick={onSelectStamp} />}
     <IconAction label="Restablecer posición del componente" icon={RotateCcw} onClick={onReset} disabled={!offset.x && !offset.y} />
   </ToolStrip>;
@@ -155,26 +163,68 @@ function CatalogueTextFields({ element, data, onSave, productLink }) {
   </Group>;
 }
 
-export function CataloguePartInspector({ part, offset, onChange, onBlock, textElement, data, onSaveText, onSelectStamp, productLink }) {
+function CatalogueAppearanceFields({ kind, appearance, baseStyle, onAppearance }) {
+  const patch = (key, value) => onAppearance({ [key]: value });
+  const isPhoto = kind === 'photo';
+  const isArea = kind === 'row' || kind === 'section';
+  return <Group title="Apariencia" open>
+    {isPhoto ? <>
+      <Upload label="Reemplazar foto en el diseño" value={appearance.src} change={src => patch('src', src)} />
+      {appearance.src && <Action icon={RotateCcw} onClick={() => patch('src', null)}>Usar foto del catálogo</Action>}
+      <div className="ge-pair">
+        <NumberField label="Ancho de la foto" value={appearance.width} min={12} max={1200} suffix="px" change={value => patch('width', value)} />
+        <NumberField label="Alto de la foto" value={appearance.height} min={12} max={1200} suffix="px" change={value => patch('height', value)} />
+      </div>
+      <SelectField label="Encuadre" value={appearance.fit || 'cover'}
+        options={labelOptions([['cover', 'Rellenar'], ['contain', 'Contener'], ['fill', 'Estirar']])} change={value => patch('fit', value)} />
+    </> : <>
+      {!isArea && <>
+        <FontSelector value={appearance.font || baseStyle.font} change={value => patch('font', value)} />
+        <div className="ge-pair">
+          <NumberField label="Tamaño de la pieza" value={appearance.size} min={6} max={180} suffix="px" change={value => patch('size', value)} />
+          <ColorField label="Color de la pieza" value={appearance.color || baseStyle.color} change={value => patch('color', value)} />
+        </div>
+        <IconAction label="Negrita de la pieza" icon={Bold} aria-pressed={appearance.weight === 750} onClick={() => patch('weight', appearance.weight === 750 ? 400 : 750)} />
+      </>}
+      <ColorField label="Fondo de la pieza" value={appearance.background} fallback="#ffffff" change={value => patch('background', value)} />
+    </>}
+    {(isPhoto || isArea) && <NumberField label="Esquinas de la pieza" value={appearance.radius} min={0} max={300} suffix="px" change={value => patch('radius', value)} />}
+    {Object.keys(appearance).length > 0 && <Action icon={RotateCcw} onClick={() => onAppearance(null)}>Restablecer apariencia</Action>}
+  </Group>;
+}
+
+export function CataloguePartInspector({
+  part, offset, onChange, onBlock, nativeStamp, textElement, data, onSaveText, onSelectStamp, productLink, transform, onTransform,
+  inline = false, appearance, baseStyle, onAppearance, priceControls,
+}) {
   return <div className="ge-inspector-inner">
-    <div className="ge-inspector-title"><LayoutGrid size={21} aria-hidden="true" /><div><h3>{part.label}</h3><p>Componente del catálogo</p></div></div>
-    {textElement && <CatalogueTextFields element={textElement} data={data} onSave={onSaveText} productLink={productLink} />}
-    <Group title="Posición" open>
+    {!inline && <div className="ge-inspector-title"><LayoutGrid size={21} aria-hidden="true" /><div><h3>{part.label}</h3><p>Componente del catálogo</p></div></div>}
+    {priceControls || (textElement && <CatalogueTextFields element={textElement} data={data} onSave={onSaveText} productLink={productLink} />)}
+    {onAppearance && <CatalogueAppearanceFields kind={cataloguePartIdentity(part.key).kind} appearance={appearance} baseStyle={baseStyle} onAppearance={onAppearance} />}
+    <Group title="Transformación" open>
       <div className="ge-pair">
         <NumberField label="Desplazamiento X" value={offset.x} min={-CATALOGUE_PART_LIMIT} max={CATALOGUE_PART_LIMIT}
           suffix="px" change={(x) => onChange({ ...offset, x })} />
         <NumberField label="Desplazamiento Y" value={offset.y} min={-CATALOGUE_PART_LIMIT} max={CATALOGUE_PART_LIMIT}
           suffix="px" change={(y) => onChange({ ...offset, y })} />
       </div>
+      <div className="ge-pair">
+        <NumberField label="Escala de la pieza" value={transform.scale * 100} min={CATALOGUE_PART_SCALE.min * 100}
+          max={CATALOGUE_PART_SCALE.max * 100} suffix="%" change={scale => onTransform({ scale: scale / 100 })} />
+        <NumberField label="Giro de la pieza" value={transform.rotation} min={-180} max={180}
+          suffix="°" change={rotation => onTransform({ rotation })} />
+      </div>
       <Action icon={RotateCcw} disabled={!offset.x && !offset.y} onClick={() => onChange({ x: 0, y: 0 })}>Restablecer posición</Action>
+      {(transform.scale !== 1 || transform.rotation !== 0) && <Action icon={RotateCcw}
+        onClick={() => onTransform({ scale: 1, rotation: 0 })}>Restablecer tamaño y giro</Action>}
     </Group>
     {onSelectStamp && <Action icon={Sparkles} onClick={onSelectStamp}>Seleccionar sello de agotado</Action>}
     {!textElement && productLink && <a className="ge-button" href={productLink} target="_blank" rel="noreferrer">Editar en Productos</a>}
-    <Action icon={Layers3} onClick={onBlock}>Seleccionar catálogo completo</Action>
+    {!inline && <Action icon={Layers3} onClick={onBlock}>{nativeStamp ? 'Seleccionar capa del producto' : 'Seleccionar catálogo completo'}</Action>}
   </div>;
 }
 
-export default function ContextualToolbar({ selected, editor, onProperties }) {
+export default function ContextualToolbar({ selected, editor, onProperties, onEditPiece, onPickPiece }) {
   const object = selected.length === 1 ? selected[0] : null;
   if (!selected.length) return null;
 
@@ -188,6 +238,7 @@ export default function ContextualToolbar({ selected, editor, onProperties }) {
   const ink = ['icon', 'ornament'].includes(object?.type) ? 'color' : object?.type === 'line' ? 'borderColor' : 'fill';
   return <ToolStrip key={selected.map(({ id }) => id).join(':')}>
     <IconAction label="Herramientas de página" icon={RectangleHorizontal} onClick={() => editor.select(null)} />
+    <CanvasPieceActions onEditPiece={onEditPiece} onPickPiece={onPickPiece} />
     <button type="button" className="ge-context-name" title="Ir a propiedades" onClick={onProperties}>{object?.name || `${selected.length} objetos`}</button>
     {object && !object.locked && <>
       <div className="ge-context-divider" />
@@ -387,7 +438,7 @@ function BindingFields({ object, patch, data }) {
   </Group>;
 }
 
-export function ObjectInspector({ object, selected, editor, data, textDraft, onEditText }) {
+export function ObjectInspector({ object, selected, editor, data, textDraft, onEditText, inline = false, priceControls }) {
   const editable = selected.filter(({ locked }) => !locked);
   if (selected.length > 1) return <div className="ge-inspector-inner">
     <div className="ge-inspector-title"><Layers3 size={20} strokeWidth={1.7} aria-hidden="true" /><div><h3>{selected.length} objetos</h3><p>Selección múltiple</p></div></div>
@@ -404,9 +455,10 @@ export function ObjectInspector({ object, selected, editor, data, textDraft, onE
   const patch = (value) => editor.patchObject(object.id, value);
   const stylePatch = (style) => patch({ style });
   return <div className="ge-inspector-inner" key={object.id}>
-    <div className="ge-inspector-title"><Icon size={20} strokeWidth={1.7} aria-hidden="true" /><div><h3>{object.name}</h3><p>{object.locked ? 'Capa bloqueada' : 'Objeto seleccionado'}</p></div></div>
+    {!inline && <div className="ge-inspector-title"><Icon size={20} strokeWidth={1.7} aria-hidden="true" /><div><h3>{object.name}</h3><p>{object.locked ? 'Capa bloqueada' : 'Objeto seleccionado'}</p></div></div>}
     <ToggleField label="Bloquear capa" checked={object.locked} change={(locked) => patch({ locked })} />
     <fieldset className="ge-fields-reset" disabled={object.locked}>
+      {priceControls}
       <Group title="Posición y tamaño" open><PositionFields object={object} patch={patch} /></Group>
       {object.type === 'text' ? <TextProperties object={object} patch={patch} stylePatch={stylePatch} data={data} textDraft={textDraft} onEditText={onEditText} />
         : object.type === 'image' ? <ImageProperties object={object} patch={patch} stylePatch={stylePatch} />

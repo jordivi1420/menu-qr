@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft, BookmarkPlus, ClipboardPaste, Ellipsis, Eye, FilePlus2, Grid2X2,
   History, Image, Layers3, LayoutTemplate, Magnet, Maximize2, Minus, Monitor, PanelLeft, Plus, Redo2, RotateCcw,
@@ -8,16 +8,22 @@ import BrandLogo from '../admin/BrandLogo.jsx';
 import { DESIGN_GALLERY_PATH } from '../app-routes.js';
 import { resolveMenuMotion, resolvePageMotion } from '../menu-motion.js';
 import { getProductPricing } from '../product-model.js';
+import { brandIdentity } from '../design/brand-model.js';
 import CanvasEditor from './CanvasEditor.jsx';
+import { CanvasPiecePanel, VariantPrices } from './CanvasPiecePanel.jsx';
 import ContextualToolbar, { CataloguePartInspector, CataloguePartToolbar, ObjectInspector } from './ContextualToolbar.jsx';
 import GraphicGallery from './GraphicGallery.jsx';
 import GraphicMenu from './GraphicMenu.jsx';
 import { DataLibrary, ElementsLibrary, HistoryPanel, ImagesLibrary, LayersPanel, PageFields, PageManager } from './GraphicSidePanels.jsx';
 import MotionSettings from './MotionSettings.jsx';
 import { PageMotionSettings, PageToolbar } from './PageMotionControls.jsx';
-import { Action, IconAction, TextField } from './editor-controls.jsx';
+import { Action, GraphicBrandPaletteContext, IconAction, TextField } from './editor-controls.jsx';
+import { graphicBrandData } from './graphic-brand.js';
 import { getGraphicCoverHeight } from './graphic-sections.js';
-import { cataloguePartIdentity, cataloguePartOffset, catalogueTextElement, graphicCataloguePart } from './graphic-catalogue-parts.js';
+import {
+  cataloguePartAppearance, cataloguePartIdentity, cataloguePartOffset, cataloguePartTransform, catalogueTextElement, graphicCataloguePart, isGraphicPart,
+} from './graphic-catalogue-parts.js';
+import { getGraphicTextCapabilities } from './graphic-text.js';
 import useGraphicEditor from './useGraphicEditor.js';
 import './graphic-editor.css';
 
@@ -69,6 +75,10 @@ function EditorDialog({ kind, close, apply }) {
 
 export default function GraphicEditor({ data, updateData, templateId, returnToGallery = false }) {
   const editor = useGraphicEditor({ data, updateData, templateId });
+  const storedBrand = data.designEditor?.brand;
+  const brandPalette = useMemo(() => storedBrand ? brandIdentity({ restaurant: data.restaurant, designEditor: { brand: storedBrand } }).palette : [],
+    [storedBrand, data.restaurant]);
+  const canvasData = useMemo(() => graphicBrandData(editor.document, data), [editor.document.appearance, data]);
   const [tool, setTool] = useState('elements');
   const [pane, setPane] = useState('canvas');
   const [inspector, setInspector] = useState('properties');
@@ -76,6 +86,9 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
   const [previewRevision, setPreviewRevision] = useState(0);
   const [motionScope, setMotionScope] = useState('document');
   const [catalogueSelection, setCatalogueSelection] = useState(null);
+  const [layerReveal, setLayerReveal] = useState(null);
+  const [canvasHits, setCanvasHits] = useState(null);
+  const [piecePanel, setPiecePanel] = useState(null);
   const [pageMotionRevision, setPageMotionRevision] = useState(0);
   const [showGrid, setShowGrid] = useState(false);
   const [snap, setSnap] = useState(true);
@@ -89,6 +102,7 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
   const [action, setAction] = useState(null);
   const [clip, setClip] = useState(null);
   const root = useRef(null);
+  const canvasStage = useRef(null);
   const more = useRef(null);
   const previewButton = useRef(null);
   const motionTestButton = useRef(null);
@@ -98,16 +112,23 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
   const selected = editor.page?.objects.filter(({ id }) => editor.selectedIds.includes(id)) || [];
   const selectedObject = selected.length === 1 ? selected[0] : null;
   const cataloguePage = `${editor.document.templateId}:${editor.pageId}:${editor.device}`;
-  const cataloguePart = selectedObject?.type === 'catalog' && !selectedObject.hidden && !selectedObject.locked
-    && catalogueSelection?.page === cataloguePage && catalogueSelection.objectId === selectedObject.id ? catalogueSelection : null;
+  const cataloguePart = catalogueSelection?.page === cataloguePage && catalogueSelection.objectId === selectedObject?.id
+    && isGraphicPart(selectedObject, catalogueSelection.key) && !selectedObject.hidden && !selectedObject.locked ? catalogueSelection : null;
   const partOffset = cataloguePart ? cataloguePartOffset(selectedObject, cataloguePart.key) : null;
   const partText = cataloguePart ? catalogueTextElement(selectedObject, cataloguePart.key) : null;
+  const partAppearance = cataloguePart ? cataloguePartAppearance(selectedObject, cataloguePart.key) : null;
   const partIdentity = cataloguePart ? cataloguePartIdentity(cataloguePart.key) : null;
-  const partProduct = ['row', 'name', 'description', 'price', 'photo'].includes(partIdentity?.kind)
+  const partProduct = ['row', 'name', 'description', 'price', 'original-price', 'photo', 'availability', 'sold-out'].includes(partIdentity?.kind)
     ? data.dishes.find(({ id }) => id === partIdentity.id) : null;
-  const stockPart = partProduct && !getProductPricing(partProduct, data.dishes).available ? {
+  const stockPart = partProduct && partIdentity.kind !== 'sold-out' && !getProductPricing(partProduct, data.dishes).available ? {
     objectId: cataloguePart.objectId, key: graphicCataloguePart('sold-out', partProduct.id), label: `Sello de agotado de ${partProduct.name}`,
   } : null;
+  const editSelection = selectedObject && { objectId: selectedObject.id, key: cataloguePart?.key };
+  const hits = canvasHits?.page === cataloguePage ? canvasHits.choices : [];
+  const canvasPanel = !preview && piecePanel?.page === cataloguePage && (piecePanel.mode === 'pick'
+    ? hits.length > 0 : editSelection?.objectId === piecePanel.objectId && editSelection?.key === piecePanel.key)
+    ? piecePanel : null;
+  const canEditPartText = partText && editableText(partText);
   const currentTool = libraryTools.find(({ id }) => id === tool);
   const currentDevice = devices.find(({ id }) => id === editor.device) || devices[0];
   const motion = resolveMenuMotion(editor.document.motion, editor.document.templateId);
@@ -211,14 +232,32 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
 
   function select(ids) {
     setCatalogueSelection(null);
+    setLayerReveal(null);
+    setPiecePanel(null);
     editor.select(ids);
     if (Array.isArray(ids) && ids.length || typeof ids === 'string') setInspector('properties');
   }
 
-  function selectCataloguePart(part) {
+  function revealLayer(objectId, partKey) {
+    setLayerReveal({ objectId, partKey, pageKey: `${editor.page.id}:${editor.device}` });
+  }
+
+  function selectLayer(objectId, append) {
+    setCatalogueSelection(null);
+    setPiecePanel(null);
+    editor.select(objectId, append);
+    revealLayer(objectId);
+  }
+
+  function selectCataloguePart(part, fromLayers = false) {
     setCatalogueSelection({ ...part, page: cataloguePage });
+    setPiecePanel(null);
     editor.select(part.objectId);
-    setInspector('properties');
+    if (fromLayers) revealLayer(part.objectId, part.key);
+    else {
+      setLayerReveal(null);
+      setInspector('properties');
+    }
   }
 
   function moveCataloguePart(position) {
@@ -227,9 +266,12 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
 
   function selectCatalogueBlock() {
     setCatalogueSelection(null);
+    setLayerReveal(null);
+    setPiecePanel(null);
   }
 
   function editCataloguePart(part) {
+    setPiecePanel(null);
     setPane('canvas');
     setInlineRequest({ id: part.objectId, part, key: ++requestSequence.current });
   }
@@ -245,27 +287,72 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
     setInlineRequest({ id, key: ++requestSequence.current });
   }
 
+  function editableText(element) {
+    const { canLocal, canOriginal, canRestore } = getGraphicTextCapabilities(element, data);
+    return canLocal || canOriginal || canRestore;
+  }
+
+  const closePiecePanel = useCallback(() => setPiecePanel(null), []);
+
+  function reportCanvasPieces(choices, point) {
+    setCanvasHits({ page: cataloguePage, choices });
+    if (point) setPiecePanel({ mode: 'pick', page: cataloguePage, point });
+  }
+
+  function selectCanvasPiece(piece) {
+    if (piece.key) selectCataloguePart(piece);
+    else select(piece.objectId);
+    revealLayer(piece.objectId, piece.key);
+    setPane('canvas');
+  }
+
+  function editCanvasPiece(piece) {
+    selectCanvasPiece(piece);
+    setPiecePanel({ mode: 'edit', page: cataloguePage, objectId: piece.objectId, key: piece.key });
+  }
+
+  function openPiecePanel() {
+    if (!editSelection) return;
+    setPane('canvas');
+    setPiecePanel({ mode: 'edit', page: cataloguePage, ...editSelection });
+  }
+
+  const pickCanvasPiece = hits.length > 1 ? () => setPiecePanel({ mode: 'pick', page: cataloguePage }) : undefined;
+  const partInspectorProps = cataloguePart && {
+    part: cataloguePart, offset: partOffset, textElement: partText, data, appearance: partAppearance, baseStyle: selectedObject.style || {},
+    nativeStamp: selectedObject.type !== 'catalog',
+    transform: cataloguePartTransform(selectedObject, cataloguePart.key),
+    onTransform: patch => editor.setCataloguePartTransform(cataloguePart.objectId, cataloguePart.key, patch),
+    onChange: moveCataloguePart, onBlock: selectCatalogueBlock, productLink: partProduct ? `/panel?section=products&q=${encodeURIComponent(partProduct.name)}` : undefined,
+    onSaveText: change => editor.editCatalogueText(cataloguePart.objectId, cataloguePart.key, change),
+    onAppearance: patch => editor.setCataloguePartAppearance(cataloguePart.objectId, cataloguePart.key, patch),
+    onSelectStamp: stockPart ? () => selectCataloguePart(stockPart) : undefined,
+  };
+  const nativeBinding = !cataloguePart && selectedObject?.binding;
+  const priceProduct = partIdentity?.kind === 'price' ? partProduct
+    : nativeBinding?.kind === 'dish' && nativeBinding.field === 'price' ? data.dishes.find(dish => dish.id === nativeBinding.id) : null;
+  const priceControls = priceProduct?.type === 'variant'
+    ? <VariantPrices key={priceProduct.id} product={priceProduct} onEditPrice={editor.editVariantPrice} /> : null;
+
   function copy() {
     if (editor.copy()) setClip(selected.length);
   }
 
   useEffect(() => {
     function keyboard(event) {
-      if (event.defaultPrevented || action || event.target.closest?.('input, textarea, select, [contenteditable]')) return;
+      if (event.defaultPrevented || action || event.target.closest?.('input, textarea, select, [contenteditable], .ge-canvas-piece-panel')) return;
       if (event.key === 'Escape') {
-        if (preview) showPreview(false);
+        if (canvasPanel) closePiecePanel();
+        else if (preview) showPreview(false);
         else select(null);
         return;
       }
       if (preview) return;
-      if (event.key === 'F2' && partText) {
+      if (event.key === 'F2' && selectedObject && !selectedObject.locked) {
         event.preventDefault();
-        editCataloguePart(cataloguePart);
-        return;
-      }
-      if (event.key === 'F2' && selectedObject?.type === 'text' && !selectedObject.locked) {
-        event.preventDefault();
-        editOnCanvas(selectedObject.id);
+        if (canEditPartText) editCataloguePart(cataloguePart);
+        else if (!cataloguePart && selectedObject.type === 'text' && editableText(selectedObject)) editOnCanvas(selectedObject.id);
+        else openPiecePanel();
         return;
       }
       const mod = event.ctrlKey || event.metaKey;
@@ -293,11 +380,11 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
     }
     window.addEventListener('keydown', keyboard);
     return () => window.removeEventListener('keydown', keyboard);
-  }, [action, cataloguePart, editor, partOffset, partText, preview, selected, selectedObject]);
+  }, [action, canvasPanel, canEditPartText, cataloguePart, editor, partOffset, preview, selected, selectedObject]);
 
   if (!editor.page) return <div className="ge-loading" role="status"><p>Cargando editor de diseño…</p></div>;
 
-  return <div className={`graphic-editor${preview ? ' ge-preview-mode' : ''}`} ref={root}>
+  return <GraphicBrandPaletteContext.Provider value={brandPalette}><div className={`graphic-editor${preview ? ' ge-preview-mode' : ''}`} ref={root}>
     <header className="ge-topbar">
       <div className="ge-top-brand">
         <a href={returnToGallery ? DESIGN_GALLERY_PATH : '/panel'} className="ge-top-back"
@@ -358,7 +445,7 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
         </section>
       </aside>}
 
-      <section className="ge-stage" role={preview ? 'region' : 'main'} aria-label={preview ? 'Vista previa de la carta' : 'Lienzo de diseño'}>
+      <section ref={canvasStage} className="ge-stage" role={preview ? 'region' : 'main'} aria-label={preview ? 'Vista previa de la carta' : 'Lienzo de diseño'}>
         <div className="ge-stage-tools">
           {!preview && <div className="ge-stage-group" aria-label="Historial y alineación" role="group">
             <IconAction label="Deshacer" icon={Undo2} disabled={!editor.canUndo} onClick={editor.undo} />
@@ -384,17 +471,21 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
               aria-pressed={preview ? undefined : zoom === null && fitMode === 'contain'} onClick={preview ? fullScreen : fitScreen} className="ge-fit-action" />
           </div>
         </div>
-        {!preview && (cataloguePart ? <CataloguePartToolbar part={cataloguePart} offset={partOffset} onBlock={selectCatalogueBlock}
+        {!preview && (cataloguePart ? <CataloguePartToolbar part={cataloguePart} offset={partOffset} onBlock={selectCatalogueBlock} nativeStamp={partInspectorProps.nativeStamp}
           onProperties={openProperties} onReset={() => moveCataloguePart({ x: 0, y: 0 })}
-          onEditText={partText ? () => editCataloguePart(cataloguePart) : undefined}
+          onEditPiece={openPiecePanel} onPickPiece={pickCanvasPiece}
+          onEditText={canEditPartText ? () => editCataloguePart(cataloguePart) : undefined}
           onSelectStamp={stockPart ? () => selectCataloguePart(stockPart) : undefined} />
-          : selected.length ? <ContextualToolbar selected={selected} editor={editor} onProperties={openProperties} />
+          : selected.length ? <ContextualToolbar selected={selected} editor={editor} onProperties={openProperties}
+            onEditPiece={editSelection ? openPiecePanel : undefined} onPickPiece={pickCanvasPiece} />
           : <PageToolbar editor={editor} motion={pageMotion} motionOpen={tool === 'motion' && motionScope === 'page'}
             onEdit={openProperties} onTemplates={() => { setTool('templates'); setPane('library'); }} onMotion={openPageMotion}
             onPosition={() => { setInspector('layers'); setPane('inspector'); }} />)}
         {preview ? <div className="ge-preview-space" ref={previewArea} tabIndex={-1}><div className="ge-preview-sheet" data-device={editor.device}><GraphicMenu key={previewRevision} data={data} document={editor.document} device={editor.device} preview /></div></div> : <div className="ge-canvas-space" aria-label={`Lienzo para ${currentDevice.name.toLowerCase()}`}>
-          <CanvasEditor page={editor.page} data={data} selectedIds={editor.selectedIds} onSelect={select} onTransform={editor.transform}
-            cataloguePart={cataloguePart} onSelectCataloguePart={selectCataloguePart} onMoveCataloguePart={editor.setCataloguePartOffset}
+          <CanvasEditor page={editor.page} data={canvasData} selectedIds={editor.selectedIds} onSelect={select} onTransform={editor.transform}
+            cataloguePart={cataloguePart} onSelectCataloguePart={selectCataloguePart} onTransformCataloguePart={editor.setCataloguePartTransform}
+            revealSelection={layerReveal} editorPane={pane}
+            onCanvasPieces={reportCanvasPieces} onEditCanvasPiece={editCanvasPiece}
             onEditCatalogueTextCommit={editor.editCatalogueText}
             onInsert={(type, point, payload) => insert({ ...payload, type }, point)} onEditTextCommit={editor.editText}
             onTextDraftChange={setTextDraft} inlineRequest={inlineRequest} coverGuide={showCoverGuide ? getGraphicCoverHeight(editor.page) : undefined}
@@ -406,6 +497,14 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
           <IconAction label="Gestionar páginas" icon={Layers3} className="ge-page-shortcut" onClick={() => { setTool('pages'); setPane('library'); }} />
           <PageManager editor={editor} compact />
         </div>}
+        {canvasPanel && <CanvasPiecePanel stage={canvasStage} mode={canvasPanel.mode} point={canvasPanel.point}
+          title={canvasPanel.mode === 'pick' ? 'Piezas en este punto' : cataloguePart?.label || selectedObject?.name || 'Editar pieza'}
+          choices={hits} selection={editSelection} onChoose={selectCanvasPiece} onClose={closePiecePanel}>
+          {canvasPanel.mode === 'edit' && (partInspectorProps
+            ? <CataloguePartInspector {...partInspectorProps} inline priceControls={priceControls} />
+            : <ObjectInspector object={selectedObject} selected={selected} editor={editor} data={data} textDraft={textDraft}
+              onEditText={editOnCanvas} inline priceControls={priceControls} />)}
+        </CanvasPiecePanel>}
       </section>
 
       {!preview && <aside className="ge-right" aria-label="Inspector y capas">
@@ -414,15 +513,13 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
           <button type="button" aria-pressed={inspector === 'layers'} onClick={() => setInspector('layers')}><Layers3 size={16} aria-hidden="true" />Capas</button>
         </div>
         <div className="ge-inspector-body">
-          {inspector === 'layers' ? <LayersPanel selected={selected} editor={editor} showProperties={openProperties} />
-            : cataloguePart ? <CataloguePartInspector key={`${cataloguePart.objectId}:${cataloguePart.key}`} part={cataloguePart} offset={partOffset}
-              onChange={moveCataloguePart} onBlock={selectCatalogueBlock} textElement={partText} data={data}
-              onSaveText={(change) => editor.editCatalogueText(cataloguePart.objectId, cataloguePart.key, change)}
-              onSelectStamp={stockPart ? () => selectCataloguePart(stockPart) : undefined}
-              productLink={partProduct ? `/panel?section=products&q=${encodeURIComponent(partProduct.name)}` : undefined} />
+          {inspector === 'layers' ? <LayersPanel selected={selected} editor={editor} data={canvasData} showProperties={openProperties}
+            cataloguePart={cataloguePart} onSelectLayer={selectLayer} onSelectCataloguePart={part => selectCataloguePart(part, true)} />
+            : canvasPanel?.mode === 'edit' ? null
+            : partInspectorProps ? <CataloguePartInspector key={`${cataloguePart.objectId}:${cataloguePart.key}`} {...partInspectorProps} />
             : selected.length
             ? <ObjectInspector object={selectedObject} selected={selected} editor={editor} data={data} textDraft={textDraft} onEditText={editOnCanvas} />
-            : <PageFields editor={editor} />}
+            : <PageFields editor={editor} hasBrand={Boolean(storedBrand)} />}
         </div>
         <div className="ge-inspector-footer">
           <Action icon={ClipboardPaste} disabled={!clip} onClick={() => editor.paste()}>Pegar</Action>
@@ -431,5 +528,5 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
       </aside>}
     </div>
     {action && <EditorDialog kind={action} close={() => setAction(null)} apply={confirm} />}
-  </div>;
+  </div></GraphicBrandPaletteContext.Provider>;
 }

@@ -2,6 +2,8 @@ import { formatPrice, formatProductPrice, newId } from '../menu-data.js'
 import { getProductPhoto, getProductPricing, getProductReference, getValidVariants, getVariantPricing, variantLabel } from '../product-model.js'
 import { TEMPLATES } from '../template-registry.js'
 import { createDesign, getCustomTemplates, getPublishedDesign, isDesignDocument } from '../design/design-model.js'
+import { brandIdentity } from '../design/brand-model.js'
+import { brandGraphic, brandGraphicRecipe } from './graphic-brand.js'
 import { migrateDesign } from './graphic-migrate.js'
 import { GRAPHIC_COLLECTION } from './graphic-collection.js'
 import { extendCollectionDocument } from './graphic-collection-kit.js'
@@ -140,7 +142,9 @@ export function createGraphicTemplate(data, id) {
 
 export function syncGraphicCatalogue(document, data) {
   const create = stockGraphics.get(document.templateId)?.create
-  return extendCollectionDocument(reflowGraphicCatalogue(document, data, create), data)
+  const snapshot = document.appearance?.brandStyles
+  const recipe = create && snapshot ? catalog => brandGraphicRecipe(create(catalog), snapshot) : create
+  return extendCollectionDocument(reflowGraphicCatalogue(document, data, recipe), data)
 }
 
 export function currentGraphic(data, { draft = true } = {}) {
@@ -150,6 +154,20 @@ export function currentGraphic(data, { draft = true } = {}) {
   const name = TEMPLATES.find(({ id }) => id === legacy.templateId)?.name || data.restaurant.name
   const custom = getCustomTemplates(data).find(({ id }) => id === legacy.originId)
   return { ...migrateDesign(legacy, data, custom?.name || name), originId: custom?.id, catalogSnapshot: data.dishes.map(({ id }) => id) }
+}
+
+export function applySavedBrand(document, data) {
+  if (!data.designEditor?.brand) return document
+  const brand = brandIdentity(data)
+  const remote = data.remoteDefinitions?.[document.templateId]
+  const recipe = stockGraphics.get(document.templateId)
+  const reference = isGraphicDocument(remote) ? remote : recipe?.create(data)
+  return brandGraphic(document, brand, reference)
+}
+
+export function applySavedBrandToDraft(data) {
+  const graphicDraft = applySavedBrand(currentGraphic(data), data)
+  return { ...data, designEditor: { ...data.designEditor, graphicDraft } }
 }
 
 export function supportsGraphicTextOverride(object) {
