@@ -31,6 +31,11 @@
   rotate: calc(var(--catalog-part-drag-rotation) + var(--menu-stamp-angle, 0deg));
   scale: var(--catalog-part-drag-scale);
 }
+/* Inline text needs a transformable box for precise rotation and resizing. */
+.graph-catalog-row__copy > strong[data-graphic-catalog-position] {
+  display: inline-block;
+  max-width: 100%;
+}
 .graph-catalog-category { margin: 0 0 6px; font-size: 1.08em; font-weight: 740; overflow-wrap: anywhere; }
 .graph-catalog-grid { display: grid; gap: 10px; }
 .graph-catalog-row { display: flex; min-width: 0; align-items: start; gap: 8px; padding-bottom: 7px; border-bottom: 1px solid currentColor; }

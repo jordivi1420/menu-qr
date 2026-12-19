@@ -5,6 +5,7 @@ import { getProductPhoto, getProductPricing } from '../product-model.js'
 import { graphicFont } from './graphic-fonts.js'
 import { graphicBinding } from './graphic-model.js'
 import { cataloguePartAttributes } from './graphic-part-attributes.js'
+import { graphicEntranceGroup } from './graphic-page-entrance.js'
 
 const dishFields = new Set(['name', 'price', 'description', 'photo', 'available', 'variantPrice', 'variants', 'variantPhoto', 'promoPrice', 'promoLabel', 'comboContent'])
 
@@ -98,17 +99,18 @@ function dishRegions(page, objects, data) {
 }
 
 export function GraphicDishTargets({
-  page, objects, data, scale, onDishOpen, photos, editing = false, selectedPart, onStockDown, onStockOpen,
+  page, objects, data, scale, onDishOpen, photos, editing = false, selectedPart, selectedParts, onStockDown, onStockOpen,
 }) {
   const inline = useContext(InlineMenuDetails)
   const regions = useMemo(() => dishRegions(page, objects, data), [page, objects, data])
   return regions.map(({ id, owner, product, pricing, label, title, font, ink, row, price, stampRow, fragments, obstructions }) => {
     const inkProps = !pricing.available && cataloguePartAttributes(owner, 'sold-out', id, product.name,
-      editing && !owner.locked, selectedPart?.objectId === owner.id ? selectedPart.key : undefined)
+      editing && !owner.locked, selectedParts?.get(owner.id) || (selectedPart?.objectId === owner.id ? selectedPart.key : undefined))
     const stampStyle = { '--menu-sold-out-font': font ? graphicFont(font) : undefined, '--menu-sold-out-ink': ink }
     if (editing) {
       if (pricing.available) return null
       return <div key={id} className="gc-layer gc-stock-layer" data-object-id={owner.id} tabIndex={-1}
+        data-graphic-entrance-layer="decoration" data-graphic-entrance-group={graphicEntranceGroup(owner)}
         style={localPosition(stampRow, { x: 0, y: 0 })} onPointerDown={event => onStockDown(event, owner)}
         onDoubleClick={event => onStockOpen(event, owner)}>
         <div className="gc-layer-content"><SoldOutStamp style={stampStyle} inkProps={inkProps} /></div>
@@ -125,6 +127,7 @@ export function GraphicDishTargets({
     const accentLine = price || label
 
     return <button key={id} className="graph-dish-target" type="button" data-menu-dish={id} data-menu-dish-action aria-label={accessibleName} aria-haspopup={inline ? undefined : 'dialog'} aria-description={dishMediaDescription(dish, photos, !pricing.available)}
+      data-graphic-entrance-layer="decoration" data-graphic-entrance-group={graphicEntranceGroup(owner)}
       style={{ left: anchor.x, top: anchor.y, width: anchor.width, height: anchor.height }} onClick={(event) => {
         event.currentTarget.focus({ preventScroll: true })
         onDishOpen(id)

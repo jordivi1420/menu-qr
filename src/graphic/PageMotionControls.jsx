@@ -27,7 +27,9 @@ function MotionOption({ option, name, selected, onSelect }) {
   const descriptionId = `${name}-${option.id}-description`
   return <label className="ge-page-motion__option" title={option.description}>
     <input type="radio" className="ge-sr-only" name={name} value={option.id} checked={selected} aria-label={label}
-      aria-describedby={option.description ? descriptionId : undefined} onChange={() => onSelect(option)} />
+      aria-describedby={option.description ? descriptionId : undefined}
+      onClick={() => { if (selected && option.id !== 'none') onSelect(option) }}
+      onChange={() => { if (!selected) onSelect(option) }} />
     <span className="ge-page-motion__sample" data-effect={option.id} aria-hidden="true">
       <span>{Icon ? <Icon size={20} strokeWidth={1.7} /> : <><i /><i /><i /></>}</span>
     </span>
@@ -61,6 +63,10 @@ export function PageMotionSettings({ page, motion, activeAnywhere, onChange, onP
   const layered = PAGE_ENTRANCE_PRESETS.find(({ id: preset }) => preset === motion.preset)
 
   function choose({ id: preset, durationMs, intensity, stagger }) {
+    if (preset === motion.preset) {
+      if (active && motion.intensity > 0) onPlay()
+      return
+    }
     onChange(durationMs ? { preset, durationMs, intensity, stagger, direction: 'auto' } : { preset }, preset !== 'none')
   }
 

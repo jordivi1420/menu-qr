@@ -256,6 +256,20 @@ export default function useGraphicEditor({ data, updateData, templateId }) {
     return editObjects((objects) => objects.map((object) => own(patches, object.id) ? patchElement(object, patches[object.id]) : object), label)
   }
 
+  function transformSelection(patches, partPatches) {
+    const byOwner = new Map()
+    for (const entry of partPatches) {
+      if (!byOwner.has(entry.objectId)) byOwner.set(entry.objectId, [])
+      byOwner.get(entry.objectId).push(entry)
+    }
+    return editObjects(objects => objects.map(object => {
+      if (object.locked || object.hidden) return object
+      if (own(patches, object.id)) return patchElement(object, patches[object.id])
+      return (byOwner.get(object.id) || []).reduce((next, { key, patch }) =>
+        transformCataloguePart(next, key, patch), object)
+    }), 'Mover selección de componentes')
+  }
+
   function addObject(type, input, point) {
     const next = makeGraphicObject(type, input, point, page)
     if (!next || !editObjects((objects) => [...objects, next], `Insertar ${next.name}`)) return false
@@ -472,7 +486,7 @@ export default function useGraphicEditor({ data, updateData, templateId }) {
   return {
     document, page, pageId: basePage.id, device, selectedIds,
     setPageId: changePage, setDevice: changeDevice, select, patchPage, patchDocument, patchObject, patchSelected, patchCoverBoundary, setPageMotion,
-    editText, editCatalogueText, editVariantPrice, lockSelected, transform, addObject, setCataloguePartOffset, setCataloguePartTransform, setCataloguePartAppearance,
+    editText, editCatalogueText, editVariantPrice, lockSelected, transform, transformSelection, addObject, setCataloguePartOffset, setCataloguePartTransform, setCataloguePartAppearance,
     hasVariant: Boolean(basePage.variants?.[device]),
     duplicate: () => insertCopies(activeObjects(), 'Duplicar objetos'),
     remove: () => editObjects((items) => items.filter((item) => item.locked || !selectedIds.includes(item.id)), 'Eliminar objetos'),

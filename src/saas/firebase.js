@@ -12,6 +12,7 @@ const configuration = {
   storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
   messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
 }
 export const firebaseEnabled = useEmulators || Boolean(configuration.projectId && configuration.apiKey && configuration.appId && configuration.storageBucket)
 const app = firebaseEnabled ? initializeApp(useEmulators ? {
@@ -25,6 +26,14 @@ export const auth = app && getAuth(app)
 export const db = app && getFirestore(app)
 export const storage = app && getStorage(app)
 const functions = app && getFunctions(app, 'southamerica-east1')
+
+if (app && !useEmulators && configuration.measurementId) {
+  import('firebase/analytics')
+    .then(async ({ isSupported, getAnalytics }) => {
+      if (await isSupported()) getAnalytics(app)
+    })
+    .catch(error => console.warn('Firebase Analytics no pudo inicializarse.', error))
+}
 
 if (useEmulators) {
   const host = import.meta.env.VITE_FIREBASE_EMULATOR_HOST || '127.0.0.1'

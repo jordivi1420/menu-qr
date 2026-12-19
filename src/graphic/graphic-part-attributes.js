@@ -20,7 +20,7 @@ export function cataloguePartAttributes(object, kind, id, name, editable, select
     'data-graphic-catalog-position': positioned || undefined,
     'data-graphic-catalog-part': editable ? key : undefined,
     'data-graphic-catalog-part-label': editable ? label : undefined,
-    'data-graphic-catalog-selected': editable && key === selectedKey || undefined,
+    'data-graphic-catalog-selected': editable && (key === selectedKey || selectedKey?.has?.(key)) || undefined,
     'data-graphic-part-transformed': transformed || undefined,
     style: {
       ...(positioned && { '--catalog-part-x': `${x}px`, '--catalog-part-y': `${y}px` }),

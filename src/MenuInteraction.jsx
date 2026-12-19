@@ -50,7 +50,7 @@ export function MenuInteractionHint() {
 
 function soldOutDelay(target, page) {
   if (!page) return 120
-  const layer = target.closest('[data-menu-reveal]')
+  const layer = target.closest('[data-menu-reveal], [data-graphic-entrance-layer]')
   const entrances = [page, layer].flatMap(element => element?.getAnimations?.() || [])
   return entrances.reduce((delay, { effect, currentTime }) => {
     const end = effect?.getComputedTiming().endTime

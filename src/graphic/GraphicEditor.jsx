@@ -86,6 +86,7 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
   const [previewRevision, setPreviewRevision] = useState(0);
   const [motionScope, setMotionScope] = useState('document');
   const [catalogueSelection, setCatalogueSelection] = useState(null);
+  const [catalogueMulti, setCatalogueMulti] = useState(null);
   const [layerReveal, setLayerReveal] = useState(null);
   const [canvasHits, setCanvasHits] = useState(null);
   const [piecePanel, setPiecePanel] = useState(null);
@@ -114,6 +115,16 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
   const cataloguePage = `${editor.document.templateId}:${editor.pageId}:${editor.device}`;
   const cataloguePart = catalogueSelection?.page === cataloguePage && catalogueSelection.objectId === selectedObject?.id
     && isGraphicPart(selectedObject, catalogueSelection.key) && !selectedObject.hidden && !selectedObject.locked ? catalogueSelection : null;
+  const catalogueParts = useMemo(() => {
+    if (catalogueMulti?.page !== cataloguePage || catalogueMulti.ids.length !== editor.selectedIds.length
+      || !catalogueMulti.ids.every(id => editor.selectedIds.includes(id))) return [];
+    return catalogueMulti.parts.filter(part => {
+      const object = editor.page?.objects.find(item => item.id === part.objectId);
+      return object && !object.hidden && !object.locked && isGraphicPart(object, part.key);
+    });
+  }, [catalogueMulti, cataloguePage, editor.page, editor.selectedIds]);
+  const multipleCatalogue = catalogueParts.length > 0;
+  const selectionCount = selected.length + catalogueParts.length;
   const partOffset = cataloguePart ? cataloguePartOffset(selectedObject, cataloguePart.key) : null;
   const partText = cataloguePart ? catalogueTextElement(selectedObject, cataloguePart.key) : null;
   const partAppearance = cataloguePart ? cataloguePartAppearance(selectedObject, cataloguePart.key) : null;
@@ -123,7 +134,7 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
   const stockPart = partProduct && partIdentity.kind !== 'sold-out' && !getProductPricing(partProduct, data.dishes).available ? {
     objectId: cataloguePart.objectId, key: graphicCataloguePart('sold-out', partProduct.id), label: `Sello de agotado de ${partProduct.name}`,
   } : null;
-  const editSelection = selectedObject && { objectId: selectedObject.id, key: cataloguePart?.key };
+  const editSelection = !multipleCatalogue && selectedObject && { objectId: selectedObject.id, key: cataloguePart?.key };
   const hits = canvasHits?.page === cataloguePage ? canvasHits.choices : [];
   const canvasPanel = !preview && piecePanel?.page === cataloguePage && (piecePanel.mode === 'pick'
     ? hits.length > 0 : editSelection?.objectId === piecePanel.objectId && editSelection?.key === piecePanel.key)
@@ -211,7 +222,7 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
   }
 
   function setPageEntrance(change, play) {
-    if (editor.setPageMotion(change) && play) setPageMotionRevision((revision) => revision + 1);
+    if (editor.setPageMotion(change) && play) playPageEntrance();
   }
 
   function playPageEntrance() {
@@ -226,11 +237,14 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
 
   function insert(item, point, returnToCanvas) {
     const { type, props, binding, style, width, height, name } = item;
+    setCatalogueMulti(null);
+    setCatalogueSelection(null);
     const ok = editor.addObject(type, { ...props, binding, style, width, height, name }, point);
     if (ok && returnToCanvas) setPane('canvas');
   }
 
   function select(ids) {
+    setCatalogueMulti(null);
     setCatalogueSelection(null);
     setLayerReveal(null);
     setPiecePanel(null);
@@ -243,6 +257,7 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
   }
 
   function selectLayer(objectId, append) {
+    setCatalogueMulti(null);
     setCatalogueSelection(null);
     setPiecePanel(null);
     editor.select(objectId, append);
@@ -250,6 +265,7 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
   }
 
   function selectCataloguePart(part, fromLayers = false) {
+    setCatalogueMulti(null);
     setCatalogueSelection({ ...part, page: cataloguePage });
     setPiecePanel(null);
     editor.select(part.objectId);
@@ -260,11 +276,23 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
     }
   }
 
+  function selectPieces(ids, parts) {
+    if (!parts.length) return select(ids);
+    if (!ids.length && parts.length === 1) return selectCataloguePart(parts[0]);
+    setCatalogueSelection(null);
+    setCatalogueMulti({ page: cataloguePage, ids, parts });
+    setLayerReveal(null);
+    setPiecePanel(null);
+    editor.select(ids);
+    setInspector('properties');
+  }
+
   function moveCataloguePart(position) {
     if (cataloguePart) editor.setCataloguePartOffset(cataloguePart.objectId, cataloguePart.key, position);
   }
 
   function selectCatalogueBlock() {
+    setCatalogueMulti(null);
     setCatalogueSelection(null);
     setLayerReveal(null);
     setPiecePanel(null);
@@ -328,14 +356,14 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
     onAppearance: patch => editor.setCataloguePartAppearance(cataloguePart.objectId, cataloguePart.key, patch),
     onSelectStamp: stockPart ? () => selectCataloguePart(stockPart) : undefined,
   };
-  const nativeBinding = !cataloguePart && selectedObject?.binding;
+  const nativeBinding = !multipleCatalogue && !cataloguePart && selectedObject?.binding;
   const priceProduct = partIdentity?.kind === 'price' ? partProduct
     : nativeBinding?.kind === 'dish' && nativeBinding.field === 'price' ? data.dishes.find(dish => dish.id === nativeBinding.id) : null;
   const priceControls = priceProduct?.type === 'variant'
     ? <VariantPrices key={priceProduct.id} product={priceProduct} onEditPrice={editor.editVariantPrice} /> : null;
 
   function copy() {
-    if (editor.copy()) setClip(selected.length);
+    if (!multipleCatalogue && editor.copy()) setClip(selected.length);
   }
 
   useEffect(() => {
@@ -348,7 +376,7 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
         return;
       }
       if (preview) return;
-      if (event.key === 'F2' && selectedObject && !selectedObject.locked) {
+      if (event.key === 'F2' && !multipleCatalogue && selectedObject && !selectedObject.locked) {
         event.preventDefault();
         if (canEditPartText) editCataloguePart(cataloguePart);
         else if (!cataloguePart && selectedObject.type === 'text' && editableText(selectedObject)) editOnCanvas(selectedObject.id);
@@ -358,7 +386,7 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
       const mod = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
       if (mod) {
-        if (cataloguePart && ['c', 'd', 'g'].includes(key)) return;
+        if ((cataloguePart || multipleCatalogue) && ['c', 'd', 'g'].includes(key)) { event.preventDefault(); return; }
         const commands = {
           z: event.shiftKey ? editor.redo : editor.undo,
           y: editor.redo, s: editor.saveDraft, d: editor.duplicate,
@@ -366,6 +394,10 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
           a: () => select(editor.page.objects.filter(({ hidden, locked }) => !hidden && !locked).map(({ id }) => id)),
         };
         if (commands[key]) { event.preventDefault(); commands[key](); }
+        return;
+      }
+      if (multipleCatalogue) {
+        if (['delete', 'backspace', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) event.preventDefault();
         return;
       }
       if (!selected.length) return;
@@ -380,7 +412,7 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
     }
     window.addEventListener('keydown', keyboard);
     return () => window.removeEventListener('keydown', keyboard);
-  }, [action, canvasPanel, canEditPartText, cataloguePart, editor, partOffset, preview, selected, selectedObject]);
+  }, [action, canvasPanel, canEditPartText, cataloguePart, multipleCatalogue, editor, partOffset, preview, selected, selectedObject]);
 
   if (!editor.page) return <div className="ge-loading" role="status"><p>Cargando editor de diseño…</p></div>;
 
@@ -471,7 +503,10 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
               aria-pressed={preview ? undefined : zoom === null && fitMode === 'contain'} onClick={preview ? fullScreen : fitScreen} className="ge-fit-action" />
           </div>
         </div>
-        {!preview && (cataloguePart ? <CataloguePartToolbar part={cataloguePart} offset={partOffset} onBlock={selectCatalogueBlock} nativeStamp={partInspectorProps.nativeStamp}
+        {!preview && (multipleCatalogue ? <div className="ge-contextbar ge-context-selected" role="toolbar" aria-label="Selección múltiple">
+          <div className="ge-context-tools"><span className="ge-context-name">{selectionCount} componentes seleccionados</span>
+          <Action onClick={() => select([])}>Deseleccionar</Action></div>
+          </div> : cataloguePart ? <CataloguePartToolbar part={cataloguePart} offset={partOffset} onBlock={selectCatalogueBlock} nativeStamp={partInspectorProps.nativeStamp}
           onProperties={openProperties} onReset={() => moveCataloguePart({ x: 0, y: 0 })}
           onEditPiece={openPiecePanel} onPickPiece={pickCanvasPiece}
           onEditText={canEditPartText ? () => editCataloguePart(cataloguePart) : undefined}
@@ -483,7 +518,7 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
             onPosition={() => { setInspector('layers'); setPane('inspector'); }} />)}
         {preview ? <div className="ge-preview-space" ref={previewArea} tabIndex={-1}><div className="ge-preview-sheet" data-device={editor.device}><GraphicMenu key={previewRevision} data={data} document={editor.document} device={editor.device} preview /></div></div> : <div className="ge-canvas-space" aria-label={`Lienzo para ${currentDevice.name.toLowerCase()}`}>
           <CanvasEditor page={editor.page} data={canvasData} selectedIds={editor.selectedIds} onSelect={select} onTransform={editor.transform}
-            cataloguePart={cataloguePart} onSelectCataloguePart={selectCataloguePart} onTransformCataloguePart={editor.setCataloguePartTransform}
+            cataloguePart={cataloguePart} catalogueParts={catalogueParts} onSelectPieces={selectPieces} onTransformSelection={editor.transformSelection} onSelectCataloguePart={selectCataloguePart} onTransformCataloguePart={editor.setCataloguePartTransform}
             revealSelection={layerReveal} editorPane={pane}
             onCanvasPieces={reportCanvasPieces} onEditCanvasPiece={editCanvasPiece}
             onEditCatalogueTextCommit={editor.editCatalogueText}
@@ -516,6 +551,7 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
           {inspector === 'layers' ? <LayersPanel selected={selected} editor={editor} data={canvasData} showProperties={openProperties}
             cataloguePart={cataloguePart} onSelectLayer={selectLayer} onSelectCataloguePart={part => selectCataloguePart(part, true)} />
             : canvasPanel?.mode === 'edit' ? null
+            : multipleCatalogue ? <div className="ge-multi-selection-summary"><strong>{selectionCount} componentes seleccionados</strong><p>Arrastra cualquiera de las piezas seleccionadas para moverlas juntas. Usa Shift + clic para añadir o quitar piezas.</p><Action onClick={() => select([])}>Deseleccionar</Action></div>
             : partInspectorProps ? <CataloguePartInspector key={`${cataloguePart.objectId}:${cataloguePart.key}`} {...partInspectorProps} />
             : selected.length
             ? <ObjectInspector object={selectedObject} selected={selected} editor={editor} data={data} textDraft={textDraft} onEditText={editOnCanvas} />
@@ -523,7 +559,7 @@ export default function GraphicEditor({ data, updateData, templateId, returnToGa
         </div>
         <div className="ge-inspector-footer">
           <Action icon={ClipboardPaste} disabled={!clip} onClick={() => editor.paste()}>Pegar</Action>
-          <Action onClick={copy} disabled={!selected.length || Boolean(cataloguePart)}>Copiar</Action>
+          <Action onClick={copy} disabled={!selected.length || Boolean(cataloguePart) || multipleCatalogue}>Copiar</Action>
         </div>
       </aside>}
     </div>

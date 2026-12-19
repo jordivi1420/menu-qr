@@ -457,3 +457,8 @@
 @media (prefers-reduced-motion: reduce) {
   .graphic-editor :where(.ge-topbar, .ge-mobile-panes, .ge-left, .ge-right, .ge-stage-tools, .ge-contextbar, .ge-canvas-footer, .ge-dialog) :is(button, summary, a, svg) { transition-duration: 0s; }
 }
+
+/* Mixed native/catalogue selection keeps the property panel focused on the move gesture. */
+.ge-multi-selection-summary { display: grid; gap: 12px; padding: 16px 14px; }
+.ge-multi-selection-summary p { margin: 0; font-size: 12px; line-height: 1.5; }
+.ge-multi-selection-summary strong { font-size: 13px; }

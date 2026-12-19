@@ -112,6 +112,18 @@
   cursor: inherit;
 }
 
+/* The flow catalogue is a container, not a transparent sheet over the rest
+   of the design. Only its actual parts participate in direct hit testing. */
+.gc-layer[data-graphic-catalog-layer]:has([data-graphic-catalog-part]),
+.gc-layer:has(.gc-layer-content:empty),
+.gc-layer[data-graphic-availability-layer]:has(.graph-element__text > span:empty) { pointer-events: none; }
+
+.gc-layer[data-canvas-hover]:not([aria-pressed='true']),
+.gc-layer-content [data-canvas-hover]:not([data-graphic-catalog-selected]) {
+  outline: calc(var(--gc-unit) * 1.5) solid var(--gc-accent);
+  outline-offset: calc(var(--gc-unit) * 1);
+}
+
 .gc-layer-content .menu-sold-out-stamp__ink:not([data-graphic-catalog-selected]) {
   pointer-events: none;
 }
@@ -169,7 +181,7 @@
   border: calc(var(--gc-unit) * 1.5) solid var(--gc-accent);
 }
 
-.gc-transform { --gc-handle-spread: calc(var(--gc-unit) * 14); z-index: 4; }
+.gc-transform { --gc-handle-spread: calc(var(--gc-unit) * 14); --gc-handle-offset: calc(var(--gc-unit) * 3); z-index: 4; }
 
 .gc-outline { z-index: 3; border-style: dashed; }
 .gc-outline--locked { border-color: #85788c; }
@@ -197,8 +209,8 @@
 }
 
 .gc-handle {
-  width: calc(var(--gc-unit) * 24);
-  height: calc(var(--gc-unit) * 24);
+  width: calc(var(--gc-unit) * 16);
+  height: calc(var(--gc-unit) * 16);
 }
 
 .gc-handle::before {
@@ -221,10 +233,10 @@
   border-radius: calc(var(--gc-unit) * 4);
 }
 
-.gc-handle:is(.gc-handle--nw, .gc-handle--ne) { top: min(0px, calc(50% - var(--gc-handle-spread))); }
-.gc-handle:is(.gc-handle--sw, .gc-handle--se) { top: max(100%, calc(50% + var(--gc-handle-spread))); }
-.gc-handle:is(.gc-handle--nw, .gc-handle--sw) { left: min(0px, calc(50% - var(--gc-handle-spread))); }
-.gc-handle:is(.gc-handle--ne, .gc-handle--se) { left: max(100%, calc(50% + var(--gc-handle-spread))); }
+.gc-handle:is(.gc-handle--nw, .gc-handle--ne) { top: min(calc(0px - var(--gc-handle-offset)), calc(50% - var(--gc-handle-spread))); }
+.gc-handle:is(.gc-handle--sw, .gc-handle--se) { top: max(calc(100% + var(--gc-handle-offset)), calc(50% + var(--gc-handle-spread))); }
+.gc-handle:is(.gc-handle--nw, .gc-handle--sw) { left: min(calc(0px - var(--gc-handle-offset)), calc(50% - var(--gc-handle-spread))); }
+.gc-handle:is(.gc-handle--ne, .gc-handle--se) { left: max(calc(100% + var(--gc-handle-offset)), calc(50% + var(--gc-handle-spread))); }
 .gc-handle:is(.gc-handle--nw, .gc-handle--se) { cursor: nwse-resize; }
 .gc-handle:is(.gc-handle--ne, .gc-handle--sw) { cursor: nesw-resize; }
 
@@ -371,7 +383,7 @@
 }
 
 @media (pointer: coarse) {
-  .gc-transform { --gc-handle-spread: calc(var(--gc-unit) * 19); }
+  .gc-transform { --gc-handle-spread: calc(var(--gc-unit) * 19); --gc-handle-offset: calc(var(--gc-unit) * 8); }
   .gc-handle { width: calc(var(--gc-unit) * 34); height: calc(var(--gc-unit) * 34); }
   .gc-rotation { width: calc(var(--gc-unit) * 30); height: calc(var(--gc-unit) * 30); }
   .gc-piece-grip { width: calc(var(--gc-unit) * 34); height: calc(var(--gc-unit) * 34); }
